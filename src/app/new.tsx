@@ -1,4 +1,4 @@
-import { useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { TextInputInstance, TextInputSubmitEditingEvent } from 'react-native';
@@ -19,20 +19,27 @@ export default function NewListScreen() {
   // The close button, the gaps, and a Save button that grows with its label.
   const titleCap = useHeadingCap('New list', 28, 138 + 42 * fontScale);
   const router = useRouter();
-  const navigation = useNavigation();
   const [name, setName] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([{ key: 0, text: '' }]);
   const [saved, setSaved] = useState(false);
+  const [discarded, setDiscarded] = useState(false);
   const inputs = useRef<Record<number, TextInputInstance | null>>({});
 
   const items = drafts.map(({ text }) => text.trim()).filter(Boolean);
   const started = name.trim() !== '' || items.length > 0;
   const ready = name.trim() !== '' && items.length > 0;
 
-  usePreventRemove(started && !saved, ({ data }) =>
+  usePreventRemove(started && !saved && !discarded, ({ repeat }) =>
     Alert.alert('Discard this list?', 'What you typed will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          setDiscarded(true);
+          repeat();
+        },
+      },
     ]),
   );
 

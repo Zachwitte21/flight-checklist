@@ -106,7 +106,7 @@ test('Return moves to the next item even when it arrives before that row is draw
   expect(focus.mock.contexts.map(({ props }) => props.accessibilityLabel)).toEqual(['Item 2']);
 });
 
-test('closing a started list asks before dropping it', async () => {
+test('closing a started list asks before dropping it, and Discard leaves', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   await open();
   await press('New list');
@@ -116,6 +116,10 @@ test('closing a started list asks before dropping it', async () => {
 
   expect(alert.mock.calls[0][0]).toBe('Discard this list?');
   expect(screen).toHavePathname('/new');
+
+  await act(async () => alert.mock.calls[0][2]?.find(({ text }) => text === 'Discard')?.onPress?.());
+  expect(screen).toHavePathname('/');
+  expect(alert).toHaveBeenCalledTimes(1);
 });
 
 test('a list id that does not exist shows a way back', async () => {
