@@ -10,6 +10,9 @@
     "ios": {
       "bundleIdentifier": "com.zacharywitte.flight-checklist.beta",
       "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Project Bo does not use your photos."
+      },
       "icon": {
         "light": "./assets/icon.png",
         "dark": "./assets/icon-dark.png"
