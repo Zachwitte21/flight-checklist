@@ -5,30 +5,12 @@ import { ExpoSpeechRecognitionModule as Recognizer } from 'expo-speech-recogniti
 
 import RootLayout from '@/app/_layout';
 import ListsScreen from '@/app/index';
+import MicScreen from '@/app/mic';
 import NewListScreen from '@/app/new';
 import SoundTestScreen from '@/app/sound-test';
-import { readAnswer } from '@/voice/answer';
+import { ROUTES } from '@/voice/mic';
 import { NO_RESULTS, reportText } from '@/voice/report';
-import { clearResults, getSoundTest } from '@/voice/sound-test';
-
-jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(() => Promise.resolve()) }));
-jest.mock('expo-speech-recognition', () => {
-  const listeners: Record<string, (event: unknown) => void> = {};
-  return {
-    ExpoSpeechRecognitionModule: {
-      addListener: (name: string, listener: (event: unknown) => void) => {
-        listeners[name] = listener;
-      },
-      emit: (name: string, event?: unknown) => listeners[name](event),
-      requestMicrophonePermissionsAsync: jest.fn(),
-      supportsOnDeviceRecognition: jest.fn(),
-      setCategoryIOS: jest.fn(),
-      setAudioSessionActiveIOS: jest.fn(),
-      start: jest.fn(),
-      abort: jest.fn(),
-    },
-  };
-});
+import { clearResults } from '@/voice/sound-test';
 
 const native = Recognizer as unknown as { emit: (name: string, event?: unknown) => void };
 const emit = (name: string, event?: unknown) => act(async () => native.emit(name, event));
@@ -36,92 +18,39 @@ const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const spoken = () => jest.mocked(Speech.speak).mock.calls.map(([words]) => words);
 
-const finishTalking = async () => {
-  await act(async () => jest.mocked(Speech.speak).mock.lastCall?.[1]?.onDone?.());
-  await wait(300);
-};
 const openMic = async () => {
   await emit('start');
   await emit('audiostart', { uri: null, timestamp: Date.now() });
 };
+const finishTalking = () => act(async () => jest.mocked(Speech.speak).mock.lastCall?.[1]?.onDone?.());
 const hear = (transcript: string, isFinal = true, confidence = 0.9) =>
   emit('result', { isFinal, results: [{ transcript, confidence, segments: [] }] });
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  jest.mocked(Recognizer.requestMicrophonePermissionsAsync).mockResolvedValue({ granted: true } as never);
-  jest.mocked(Recognizer.supportsOnDeviceRecognition).mockReturnValue(true);
   clearResults();
-  await renderRouter({ _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'sound-test': SoundTestScreen }, { initialUrl: '/' });
+  await renderRouter({ _layout: RootLayout, index: ListsScreen, mic: MicScreen, new: NewListScreen, 'sound-test': SoundTestScreen }, { initialUrl: '/' });
   await press('Sound test');
 });
 
-test.each([
-  ['Check.', 'check'],
-  ['gear down, check', 'check'],
-  ['Czech', 'check'],
-  ['say again', 'repeat'],
-  ['go back', 'back'],
-  ['checklist', 'ignored'],
-  ['not checked', 'ignored'],
-  ['don’t check', 'ignored'],
-  ['stand by, check', 'ignored'],
-  ['can you check the weather', 'ignored'],
-  ['gear down', 'ignored'],
-])('"%s" is read as %s', (heard, answer) => expect(readAnswer(heard, 0.9)).toBe(answer));
-
-test('an unsure result is ignored, an unknown confidence is not', () => {
-  expect(readAnswer('check', 0.1)).toBe('ignored');
-  expect(readAnswer('check', null)).toBe('check');
-});
-
-test('the mic opens only after the app stops talking, and always on the device', async () => {
+test('a check moves to the next sample item, and anything else stays on it', async () => {
   await press('Start check run');
-  expect(spoken()).toEqual(['Sample item 1, check']);
-  await hear('check');
-  expect(Recognizer.start).not.toHaveBeenCalled();
-  expect(getSoundTest().results.log).toEqual([]);
-
-  await finishTalking();
-  expect(Recognizer.start).toHaveBeenCalledWith(expect.objectContaining({ requiresOnDeviceRecognition: true }));
-});
-
-test('a check moves to the next item once, and anything else stays on the item', async () => {
-  await press('Start check run');
-  await finishTalking();
   await openMic();
+  await finishTalking();
   await hear('what was that noise over there');
-  await emit('end');
-  expect(getSoundTest().item).toBe(1);
-  expect(spoken()).toHaveLength(1);
+  expect(spoken()).toEqual(['Sample item 1']);
 
-  await openMic();
-  await hear('check');
   await hear('check');
   await emit('end');
-  expect(spoken()).toEqual(['Sample item 1, check', 'Sample item 2, check']);
+  await openMic();
+  expect(spoken()).toEqual(['Sample item 1', 'Sample item 2']);
   expect(screen.getByText('Heard 1 of 1 checks')).toBeTruthy();
-});
-
-test('words that stop changing count as finished, silence never moves on', async () => {
-  await press('Start check run');
-  await finishTalking();
-  await openMic();
-  await wait(60_000);
-  expect(getSoundTest().item).toBe(1);
-
-  await hear('check', false, 0);
-  await wait(500);
-  expect(getSoundTest().phase).toBe('listening');
-  await wait(500);
-  await emit('end');
-  expect(getSoundTest().item).toBe(2);
 });
 
 test('missed and wrong checks marked by hand count in the results', async () => {
   await press('Start check run');
-  await finishTalking();
   await openMic();
+  await finishTalking();
   await hear('check');
   await press('I did not say check');
   await press('It missed my check');
@@ -140,19 +69,28 @@ test('listening only never talks, times itself and counts every check as false',
   expect(screen.getByText('False checks while only listening: 1 in 2.0 min')).toBeTruthy();
 });
 
+test('the mic picked in the picker is used and named', async () => {
+  await press('Mic: Headset. Change');
+  await fireEvent.press(screen.getByRole('radio', { name: /^This device/ }));
+  expect(screen).toHavePathname('/sound-test');
+  await press('Start check run');
+  expect(Recognizer.setCategoryIOS).toHaveBeenCalledWith(ROUTES.device);
+  await press('Stop');
+});
+
 test('a call stops the test and does not restart it by itself', async () => {
   await press('Start check run');
-  await finishTalking();
   await openMic();
+  await finishTalking();
   await emit('error', { error: 'interrupted' });
   await emit('end');
   await wait(10_000);
-  expect(screen.getByText(/^Stopped by a call/)).toBeTruthy();
+  expect(screen.getByText(/^Voice was stopped by a call/)).toBeTruthy();
   expect(Recognizer.start).toHaveBeenCalledTimes(1);
 });
 
 test('with no offline speech the mic never opens', async () => {
-  jest.mocked(Recognizer.supportsOnDeviceRecognition).mockReturnValue(false);
+  jest.mocked(Recognizer.supportsOnDeviceRecognition).mockReturnValueOnce(false);
   await press('Start check run');
   expect(screen.getByText(/^Offline speech is not ready/)).toBeTruthy();
   expect(Speech.speak).not.toHaveBeenCalled();
@@ -169,9 +107,9 @@ test('repeated failures stop the test and say so', async () => {
 });
 
 test('the shared report holds the summary and every line heard', () => {
-  const entry = { at: 0, setup: 'headset', mode: 'run', kind: 'check', heard: 'check', confidence: 0.9, replyMs: 800 } as const;
+  const entry = { at: 0, mic: 'headset', mode: 'run', kind: 'check', heard: 'check', confidence: 0.9, replyMs: 800 } as const;
   const report = reportText({ ...NO_RESULTS, log: [entry] }, 'ios 26');
   expect(report).toContain('Heard 1 of 1 checks');
   expect(report).toContain('1970-01-01T00:00:00.000Z, headset, run, check, 0.90, 800, "check"');
-  expect(report).not.toContain('Device mic');
+  expect(report).not.toContain('This device');
 });

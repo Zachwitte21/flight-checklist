@@ -1,43 +1,38 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
-import { useEffect, useSyncExternalStore } from 'react';
-import { Alert, AppState, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Alert, Platform, Share, StyleSheet, Text, View } from 'react-native';
 
+import { MicButton } from '@/components/mic-button';
 import { PillButton } from '@/components/pill-button';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
+import { VoiceProblem } from '@/components/voice-problem';
 import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
-import { reportText, SETUPS, summaryLines } from '@/voice/report';
-import type { Setup } from '@/voice/report';
-import { chooseSetup, clearResults, getSoundTest, markMissed, markWrong, start, stop, subscribe } from '@/voice/sound-test';
-
-const PROBLEMS = {
-  permission: 'The microphone is off for this app. Turn it on in Settings, then start again.',
-  offline:
-    'Offline speech is not ready. On an iPad, open Settings, General, Keyboard, turn on Dictation and download English under Dictation Languages. Then start again.',
-  audio: 'The sound or microphone stopped. Check the headset connection, then start again.',
-  interrupted: 'Stopped by a call, Siri or leaving the app. Your results are kept. Start again when ready.',
-  failed: 'Listening failed several times in a row. Your results are kept. Start again to retry.',
-} as const;
+import { useVoiceGuard } from '@/hooks/use-voice-guard';
+import { useChecklists } from '@/storage/store';
+import { MICS } from '@/voice/mic';
+import { reportText, summaryLines } from '@/voice/report';
+import { clearResults, endSoundTest, markMissed, markWrong, startSoundTest, stopSoundTest, useSoundTest } from '@/voice/sound-test';
+import { useVoice } from '@/voice/voice';
 
 const PHASES = { off: 'Off', talking: 'Talking', opening: 'Opening the mic', listening: 'Listening', closing: 'Got it' } as const;
 
 export default function SoundTestScreen() {
   useKeepAwake();
-  const { ink, soft, surface, line, alert } = useSky();
+  useVoiceGuard();
+  const { ink, soft, surface, line } = useSky();
   const titleCap = useHeadingCap('Sound test', 32, 72);
   const router = useRouter();
-  const { phase, mode, setup, item, heard, problem, results } = useSyncExternalStore(subscribe, getSoundTest);
+  const { mic } = useChecklists();
+  const { phase, prompt, heard } = useVoice();
+  const { mode, results } = useSoundTest();
   const on = phase !== 'off';
 
   useEffect(() => {
-    const watch = AppState.addEventListener('change', (next) => next === 'background' && stop('interrupted'));
-    return () => {
-      watch.remove();
-      stop();
-    };
-  }, []);
+    if (!on) endSoundTest();
+  }, [on]);
 
   const share = () =>
     Share.share({ message: reportText(results, `${Platform.OS} ${Platform.Version}`) }).catch(() =>
@@ -64,19 +59,14 @@ export default function SoundTestScreen() {
         </View>
       }
     >
-      {problem && (
-        <View accessibilityRole="alert" style={[card, { borderColor: alert, borderWidth: 2 }]}>
-          <Text style={text}>{PROBLEMS[problem]}</Text>
-        </View>
-      )}
-
+      <VoiceProblem />
       {on ? (
         <>
           <View style={card}>
             <Text accessibilityLiveRegion="polite" style={[styles.phase, { color: ink }]}>
               {PHASES[phase]}
             </Text>
-            {mode === 'run' && <Text style={text}>{`Sample item ${item}. Say "check".`}</Text>}
+            {mode === 'run' && <Text style={text}>{`${prompt?.speak ?? 'Starting'}. Say "check".`}</Text>}
             {mode === 'listen' && <Text style={text}>{'Talk, use the radio, run the engine. Do not say a lone "check".'}</Text>}
             <Text style={[styles.text, { color: soft }]}>{`Last heard: ${heard || 'nothing yet'}`}</Text>
           </View>
@@ -86,27 +76,20 @@ export default function SoundTestScreen() {
               <PillButton label="I did not say check" onPress={markWrong} />
             </>
           )}
-          <PillButton icon="x" label="Stop" filled onPress={() => stop()} />
+          <PillButton icon="x" label="Stop" filled onPress={stopSoundTest} />
         </>
       ) : (
         <>
           <Text style={text}>Turn on airplane mode, then turn Bluetooth back on for the headset. Never run this test while flying alone.</Text>
-          {(Object.keys(SETUPS) as Setup[]).map((id) => (
-            <PillButton
-              key={id}
-              icon={id === setup ? 'check' : undefined}
-              label={id === setup ? `${SETUPS[id]}, chosen` : SETUPS[id]}
-              onPress={() => chooseSetup(id)}
-            />
-          ))}
-          <PillButton icon="play" label="Start check run" filled onPress={() => start('run')} />
-          <PillButton icon="play" label="Start listening only" filled onPress={() => start('listen')} />
+          <MicButton mic={mic} onPress={() => router.push('/mic')} />
+          <PillButton icon="play" label="Start check run" filled onPress={() => startSoundTest('run', mic)} />
+          <PillButton icon="play" label="Start listening only" filled onPress={() => startSoundTest('listen', mic)} />
         </>
       )}
 
       <View style={card}>
-        <Text style={[styles.text, styles.strong, { color: ink }]}>{SETUPS[setup]}</Text>
-        {summaryLines(results, setup).map((words) => (
+        <Text style={[styles.text, styles.strong, { color: ink }]}>{MICS[mic].label}</Text>
+        {summaryLines(results, mic).map((words) => (
           <Text key={words} style={text}>
             {words}
           </Text>

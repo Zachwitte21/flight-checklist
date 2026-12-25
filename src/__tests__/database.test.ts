@@ -3,7 +3,9 @@ import {
   insertChecklist,
   openChecklistDatabase,
   readChecklists,
+  readSetting,
   writeItemStatus,
+  writeSetting,
 } from '@/storage/database';
 import { BUNDLED } from '@/data/bundled';
 
@@ -57,7 +59,7 @@ test('deleting a list deletes its items', () => {
     icon: 'list-checks',
     sample: false,
     bundledId: null,
-    items: [{ text: 'One', response: null, bundledId: null }],
+    items: [{ text: 'One', response: null, answer: null, bundledId: null }],
   });
   const mine = readChecklists(db).at(-1)!;
   expect(mine.name).toBe('Mine');
@@ -73,7 +75,22 @@ test('a database from a newer app version is refused, not rewritten', () => {
 
   expect(() => openChecklistDatabase()).toThrow('newer than this app');
   expect(readChecklists(db).length).toBeGreaterThan(0);
-  db.execSync('PRAGMA user_version = 1');
+  db.execSync('PRAGMA user_version = 2');
+});
+
+test('a version 1 database keeps its lists, ids and progress, and takes answers and settings after the upgrade', () => {
+  const db = openChecklistDatabase();
+  writeItemStatus(db, readChecklists(db)[1].items[2].id, 'done');
+  db.execSync('ALTER TABLE checklist_items DROP COLUMN answer; DROP TABLE settings; PRAGMA user_version = 1');
+  const old = db.getAllSync('SELECT * FROM checklist_items ORDER BY id');
+
+  const upgraded = openChecklistDatabase();
+
+  expect(upgraded.getAllSync('SELECT * FROM checklist_items ORDER BY id')).toEqual(old.map((row) => ({ ...(row as object), answer: null })));
+  expect(readChecklists(upgraded)).toHaveLength(4);
+  writeSetting(upgraded, 'mic', 'device');
+  writeSetting(upgraded, 'mic', 'split');
+  expect(readSetting(openChecklistDatabase(), 'mic')).toBe('split');
 });
 
 // The tables have no section column yet, so a second section would lose its heading.

@@ -1,23 +1,18 @@
 import type { Answer } from '@/voice/answer';
+import { MIC_IDS, MICS } from '@/voice/mic';
+import type { Mic } from '@/voice/mic';
 
-export const SETUPS = {
-  headset: 'Headset mic and sound',
-  split: 'Device mic, headset sound',
-  device: 'Device mic and speaker',
-} as const;
-
-export type Setup = keyof typeof SETUPS;
 export type Mode = 'run' | 'listen';
 export type Entry = {
   at: number;
-  setup: Setup;
+  mic: Mic;
   mode: Mode;
   kind: Answer | 'missed' | 'wrong';
   heard: string;
   confidence: number | null;
   replyMs: number | null;
 };
-export type Results = { log: Entry[]; listenMs: Record<Setup, number> };
+export type Results = { log: Entry[]; listenMs: Record<Mic, number> };
 
 export const NO_RESULTS: Results = { log: [], listenMs: { headset: 0, split: 0, device: 0 } };
 
@@ -26,8 +21,8 @@ function median(values: number[]): number | null {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 }
 
-export function summarize({ log, listenMs }: Results, setup: Setup) {
-  const run = log.filter((entry) => entry.setup === setup && entry.mode === 'run');
+export function summarize({ log, listenMs }: Results, mic: Mic) {
+  const run = log.filter((entry) => entry.mic === mic && entry.mode === 'run');
   const count = (kind: Entry['kind']) => run.filter((entry) => entry.kind === kind).length;
   const wrong = count('wrong');
   const heard = count('check') - wrong;
@@ -37,13 +32,13 @@ export function summarize({ log, listenMs }: Results, setup: Setup) {
     tries: heard + count('missed'),
     wrong,
     replyMs: median(checks.flatMap(({ replyMs }) => (replyMs === null ? [] : [replyMs]))),
-    listenFalse: log.filter((entry) => entry.setup === setup && entry.mode === 'listen' && entry.kind === 'check').length,
-    listenMinutes: listenMs[setup] / 60_000,
+    listenFalse: log.filter((entry) => entry.mic === mic && entry.mode === 'listen' && entry.kind === 'check').length,
+    listenMinutes: listenMs[mic] / 60_000,
   };
 }
 
-export function summaryLines(results: Results, setup: Setup): string[] {
-  const { heard, tries, wrong, replyMs, listenFalse, listenMinutes } = summarize(results, setup);
+export function summaryLines(results: Results, mic: Mic): string[] {
+  const { heard, tries, wrong, replyMs, listenFalse, listenMinutes } = summarize(results, mic);
   return [
     `Heard ${heard} of ${tries} checks`,
     `False checks in the check run: ${wrong}`,
@@ -53,16 +48,16 @@ export function summaryLines(results: Results, setup: Setup): string[] {
 }
 
 export function reportText(results: Results, device: string): string {
-  const setups = (Object.keys(SETUPS) as Setup[]).filter(
-    (setup) => results.listenMs[setup] > 0 || results.log.some((entry) => entry.setup === setup),
+  const setups = MIC_IDS.filter(
+    (mic) => results.listenMs[mic] > 0 || results.log.some((entry) => entry.mic === mic),
   );
   return [
     `Project Bo sound test, ${device}`,
-    ...setups.flatMap((setup) => ['', SETUPS[setup], ...summaryLines(results, setup)]),
+    ...setups.flatMap((mic) => ['', MICS[mic].label, ...summaryLines(results, mic)]),
     '',
-    'time, setup, mode, result, confidence, reply ms, heard',
-    ...results.log.map(({ at, setup, mode, kind, confidence, replyMs, heard }) =>
-      [new Date(at).toISOString(), setup, mode, kind, confidence?.toFixed(2) ?? '', replyMs ?? '', JSON.stringify(heard)].join(', '),
+    'time, mic, mode, result, confidence, reply ms, heard',
+    ...results.log.map(({ at, mic, mode, kind, confidence, replyMs, heard }) =>
+      [new Date(at).toISOString(), mic, mode, kind, confidence?.toFixed(2) ?? '', replyMs ?? '', JSON.stringify(heard)].join(', '),
     ),
   ].join('\n');
 }

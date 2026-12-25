@@ -12,7 +12,7 @@ npm ci
 npm start
 ```
 
-## Sound test
+## Voice
 
 Voice needs a real device; the simulator often cannot run Apple's speech models. A Release build runs without the Mac, so it works in airplane mode.
 

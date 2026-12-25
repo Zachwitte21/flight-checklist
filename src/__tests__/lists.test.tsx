@@ -5,11 +5,12 @@ import { Alert, TextInput } from 'react-native';
 import RootLayout from '@/app/_layout';
 import ChecklistScreen from '@/app/checklist/[id]';
 import ListsScreen from '@/app/index';
+import MicScreen from '@/app/mic';
 import NewListScreen from '@/app/new';
 import { REFERENCE_NOTICE } from '@/constants/legal';
 import * as database from '@/storage/database';
 
-const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
+const ROUTES = { _layout: RootLayout, index: ListsScreen, mic: MicScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
 
 const open = (initialUrl = '/') => renderRouter(ROUTES, { initialUrl });
 const press = (name: string | RegExp, role = 'button') => fireEvent.press(screen.getByRole(role, { name }));

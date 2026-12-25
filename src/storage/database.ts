@@ -5,7 +5,7 @@ import type { IconName } from '@/constants/icons';
 import { BUNDLED } from '@/data/bundled';
 
 export type ItemStatus = 'todo' | 'done';
-export type ChecklistItem = { id: string; text: string; response: string | null; status: ItemStatus };
+export type ChecklistItem = { id: string; text: string; response: string | null; answer: string | null; status: ItemStatus };
 export type Checklist = { id: string; name: string; icon: IconName; sample: boolean; items: ChecklistItem[] };
 
 type NewChecklist = {
@@ -13,12 +13,12 @@ type NewChecklist = {
   icon: IconName;
   sample: boolean;
   bundledId: string | null;
-  items: { text: string; response: string | null; bundledId: string | null }[];
+  items: { text: string; response: string | null; answer: string | null; bundledId: string | null }[];
 };
 type ChecklistRow = { id: string; name: string; icon: IconName; is_sample: number };
 type ItemRow = ChecklistItem & { checklist_id: string };
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
   CREATE TABLE checklists (
@@ -45,6 +45,11 @@ const SCHEMA = `
   CREATE INDEX checklist_items_by_checklist ON checklist_items (checklist_id, position);
 `;
 
+const TO_VERSION_2 = `
+  ALTER TABLE checklist_items ADD COLUMN answer TEXT;
+  CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+`;
+
 // A random version 4 UUID from SQLite itself, so rows from two devices never clash if lists ever sync.
 const NEW_ID = `
   SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-'
@@ -56,9 +61,11 @@ export function openChecklistDatabase(): SQLiteDatabase {
   db.execSync('PRAGMA foreign_keys = ON');
   const version = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
   if (version > SCHEMA_VERSION) throw new Error(`checklists.db has version ${version}, newer than this app`);
-  if (version === 0) {
-    db.withTransactionSync(() => {
-      db.execSync(SCHEMA);
+  if (version === SCHEMA_VERSION) return db;
+  db.withTransactionSync(() => {
+    if (version === 0) db.execSync(SCHEMA);
+    db.execSync(TO_VERSION_2);
+    if (version === 0) {
       for (const { icon, checklist } of BUNDLED) {
         insertRows(db, {
           bundledId: checklist.id,
@@ -66,19 +73,19 @@ export function openChecklistDatabase(): SQLiteDatabase {
           icon,
           sample: checklist.sample === true,
           items: checklist.sections.flatMap((section) =>
-            section.items.map(({ id, challenge, response }) => ({ bundledId: id, text: challenge, response })),
+            section.items.map(({ id, challenge, response }) => ({ bundledId: id, text: challenge, response, answer: null })),
           ),
         });
       }
-      db.execSync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-    });
-  }
+    }
+    db.execSync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  });
   return db;
 }
 
 export function readChecklists(db: SQLiteDatabase): Checklist[] {
   const items = db.getAllSync<ItemRow>(
-    'SELECT checklist_id, id, text, response, status FROM checklist_items ORDER BY checklist_id, position',
+    'SELECT checklist_id, id, text, response, answer, status FROM checklist_items ORDER BY checklist_id, position',
   );
   return db
     .getAllSync<ChecklistRow>('SELECT id, name, icon, is_sample FROM checklists ORDER BY position')
@@ -89,8 +96,16 @@ export function readChecklists(db: SQLiteDatabase): Checklist[] {
       sample: is_sample === 1,
       items: items
         .filter((item) => item.checklist_id === id)
-        .map((item) => ({ id: item.id, text: item.text, response: item.response, status: item.status })),
+        .map((item) => ({ id: item.id, text: item.text, response: item.response, answer: item.answer, status: item.status })),
     }));
+}
+
+export function readSetting(db: SQLiteDatabase, key: string): string | undefined {
+  return db.getFirstSync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value;
+}
+
+export function writeSetting(db: SQLiteDatabase, key: string, value: string) {
+  db.runSync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
 }
 
 export function insertChecklist(db: SQLiteDatabase, checklist: NewChecklist) {
@@ -125,9 +140,9 @@ function insertRows(db: SQLiteDatabase, { name, icon, sample, bundledId, items }
   );
   items.forEach((item, position) =>
     db.runSync(
-      `INSERT INTO checklist_items (id, checklist_id, bundled_id, position, text, response, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [newId(db), checklistId, item.bundledId, position, item.text, item.response, now, now],
+      `INSERT INTO checklist_items (id, checklist_id, bundled_id, position, text, response, answer, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [newId(db), checklistId, item.bundledId, position, item.text, item.response, item.answer, now, now],
     ),
   );
 }
