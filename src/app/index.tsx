@@ -6,11 +6,13 @@ import { StorageNotice } from '@/components/notice';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
 import { REFERENCE_NOTICE } from '@/constants/legal';
+import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import { useChecklists } from '@/storage/store';
 
 export default function ListsScreen() {
   const { ink } = useSky();
+  const titleCap = useHeadingCap('Lists', 40, 72);
   const router = useRouter();
   const { checklists } = useChecklists();
 
@@ -18,7 +20,7 @@ export default function ListsScreen() {
     <Screen
       header={
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={[styles.title, { color: ink }]}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>
             Lists
           </Text>
           <RoundButton icon="plus" label="New list" onPress={() => router.push('/new')} />

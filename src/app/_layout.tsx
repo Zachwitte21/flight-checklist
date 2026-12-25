@@ -15,7 +15,7 @@ export default function RootLayout() {
         contentStyle: { backgroundColor: ground },
       }}
     >
-      <Stack.Screen name="new" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="new" options={{ animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }
