@@ -6,17 +6,11 @@ import { useSky } from '@/hooks/use-sky';
 type Props = { children: ReactNode };
 
 export function SkyBackdrop({ children }: Props) {
-  const { image, ground, opacity } = useSky();
+  const { image, ground } = useSky();
 
   return (
     <View style={[styles.screen, { backgroundColor: ground }]}>
-      <Image
-        testID="sky"
-        source={image}
-        resizeMode="cover"
-        style={[styles.picture, { opacity }]}
-        accessible={false}
-      />
+      <Image testID="sky" source={image} resizeMode="cover" style={styles.picture} accessible={false} />
       {children}
     </View>
   );

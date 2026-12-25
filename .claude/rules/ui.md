@@ -14,3 +14,5 @@ A pilot reads this in turbulence, in glare or at night, one-handed, with attenti
 - The screen stays awake while a checklist is open (`expo-keep-awake`, installed).
 - Every control has an accessibility label and role.
 - Phone and tablet, portrait and landscape.
+- The native loading screen (`expo-splash-screen` in `app.json`) uses the same sky as the app. Changing it needs a native rebuild. Android 12+ allows only a flat color and an icon there.
+- White text on `sky-dark.jpg` is 7:1 at worst, and black on `sky.jpg` is 9.8:1. Re-check after changing either picture.
