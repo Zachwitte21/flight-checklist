@@ -1,0 +1,28 @@
+# Secrets and local-only config.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+**/.claude/settings.local.json
+**/.claude/worktrees/
+/.claude/giga/
+/.claude/tickets/
+
+# Expo and generated native projects.
+.expo/
+dist/
+expo-env.d.ts
+/ios/
+/android/
+
+.DS_Store
+node_modules/
+*.tsbuildinfo
+npm-debug.*
+.vscode/
+.idea/

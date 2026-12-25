@@ -1,0 +1,41 @@
+{
+  "name": "flight-checklist",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
+    "expo-keep-awake": "~58.0.4",
+    "expo-linking": "~58.0.18",
+    "expo-router": "~58.1.2",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^29.5.14",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.0",
+    "eslint-config-expo": "~58.0.4",
+    "jest": "~29.7.0",
+    "jest-expo": "~58.0.18",
+    "test-renderer": "^1.0.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "jest && node --test \".github/scripts/*.test.mjs\"",
+    "check:repo": "node .github/scripts/check-conventions.mjs && node .github/scripts/check-file-length.mjs && node .github/scripts/check-deps.mjs && node .github/scripts/check-checklists.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run check:repo",
+    "checklist:approve": "node scripts/approve-checklist.mjs"
+  },
+  "private": true
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm run check:*)",
+      "Bash(npm run typecheck:*)",
+      "Bash(npm run lint:*)",
+      "Bash(npm test:*)",
+      "Bash(npx tsc --noEmit:*)",
+      "Bash(npx jest:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push origin ai/*)",
+      "Bash(git push -u origin ai/*)"
+    ],
+    "deny": [
+      "Bash(npm run checklist:approve:*)",
+      "Bash(node scripts/approve-checklist.mjs:*)",
+      "Bash(eas submit:*)",
+      "Bash(eas update:*)",
+      "Bash(npx eas-cli submit:*)",
+      "Bash(npx eas-cli update:*)",
+      "Bash(npx eas-cli@latest submit:*)",
+      "Bash(npx eas-cli@latest update:*)"
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}\"/.claude/scripts/statusline-usage.sh"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|Bash",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-env.sh" }]
+      }
+    ]
+  }
+}
