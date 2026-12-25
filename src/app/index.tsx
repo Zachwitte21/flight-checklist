@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ListRow } from '@/components/list-row';
 import { StorageNotice } from '@/components/notice';
+import { PillButton } from '@/components/pill-button';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
 import { REFERENCE_NOTICE } from '@/constants/legal';
@@ -36,6 +37,7 @@ export default function ListsScreen() {
           onPress={() => router.push({ pathname: '/checklist/[id]', params: { id: checklist.id } })}
         />
       ))}
+      <PillButton label="Sound test" onPress={() => router.push('/sound-test')} />
       <Text style={[styles.notice, { color: ink }]}>{REFERENCE_NOTICE}</Text>
     </Screen>
   );
