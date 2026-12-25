@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { Alert, TextInput } from 'react-native';
 
 import RootLayout from '@/app/_layout';
 import ChecklistScreen from '@/app/checklist/[id]';
@@ -90,6 +90,20 @@ test('a new list is saved and shown last', async () => {
   await press('Fuel stop');
   expect(screen.getByRole('checkbox', { name: 'First thing' })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: 'Second thing' })).toBeTruthy();
+});
+
+test('Return moves to the next item even when it arrives before that row is drawn', async () => {
+  await open();
+  await press('New list');
+  const { onChangeText, onSubmitEditing } = screen.getByLabelText('Item 1').props;
+
+  await act(async () => {
+    onChangeText('First thing');
+    onSubmitEditing({ nativeEvent: { text: 'First thing' } });
+  });
+
+  const focus = (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus;
+  expect(focus.mock.contexts.map(({ props }) => props.accessibilityLabel)).toEqual(['Item 2']);
 });
 
 test('closing a started list asks before dropping it', async () => {

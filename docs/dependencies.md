@@ -18,3 +18,5 @@ Every `dependencies` entry in `package.json` has a row here (`.github/scripts/ch
 | `react-native` | UI runtime | Dev server only |
 | `react-native-safe-area-context` | Required by Expo Router | None |
 | `react-native-screens` | Required by Expo Router | None |
+
+`overrides` in `package.json` holds `react-native-reanimated` and `react-native-worklets` at the versions the Expo SDK lists. Expo Router pulls both in with an open range, and newer ones break the iOS build. Update them with each SDK upgrade; a test compares them with `expo/bundledNativeModules.json`.

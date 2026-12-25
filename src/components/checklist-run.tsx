@@ -11,6 +11,7 @@ import { PillButton } from '@/components/pill-button';
 import { ProgressBar } from '@/components/progress-bar';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
+import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import type { Checklist, ChecklistItem } from '@/storage/database';
 import { setItemStatus, startOver } from '@/storage/store';
@@ -25,6 +26,7 @@ export function ChecklistRun({ checklist, onBack }: Props) {
   const scroll = useRef<ScrollViewInstance>(null);
 
   const { items, name } = checklist;
+  const titleCap = useHeadingCap(name, 32, 72);
   const checked = items.filter((item) => item.status === 'done').length;
   const complete = checked === items.length;
   const next = items.find((item) => item.status === 'todo');
@@ -60,7 +62,7 @@ export function ChecklistRun({ checklist, onBack }: Props) {
           <View style={styles.header}>
             <RoundButton icon="arrow-left" label="Back to lists" onPress={onBack} />
             <View style={styles.words}>
-              <Text accessibilityRole="header" style={[styles.title, { color: ink }]}>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>
                 {name}
               </Text>
               <Text accessibilityLiveRegion="polite" style={[styles.count, { color: soft }]}>

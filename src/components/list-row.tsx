@@ -4,6 +4,7 @@ import { Icon } from '@/components/icon';
 import { PressScale } from '@/components/press-scale';
 import { ProgressRing } from '@/components/progress-ring';
 import { useGlide } from '@/hooks/use-glide';
+import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import type { Checklist } from '@/storage/database';
 
@@ -12,11 +13,12 @@ type Props = { checklist: Checklist; index: number; onPress: () => void };
 export function ListRow({ checklist, index, onPress }: Props) {
   const { ink, soft, surface, line, done, alert } = useSky();
   const { width, fontScale } = useWindowDimensions();
-  // Large text needs the room, or "Emergency" breaks mid-word.
+  // Large text needs the room more than the picture does.
   const roomy = width / fontScale >= 320;
   const enter = useGlide(1, { from: 0, duration: 260 + Math.min(index, 5) * 60 });
 
   const { name, icon, sample, items } = checklist;
+  const nameCap = useHeadingCap(name, 24, roomy ? 146 : 102);
   const checked = items.filter((item) => item.status === 'done').length;
   const complete = checked === items.length;
   const progress = complete ? 'Complete' : checked > 0 ? `${checked} of ${items.length}` : null;
@@ -37,7 +39,7 @@ export function ListRow({ checklist, index, onPress }: Props) {
       >
         {roomy && <Icon name={icon} color={icon === 'siren' ? alert : ink} size={30} />}
         <View style={styles.words}>
-          <Text style={[styles.name, { color: ink }]}>{name}</Text>
+          <Text maxFontSizeMultiplier={nameCap} style={[styles.name, { color: ink }]}>{name}</Text>
           {detail !== '' && <Text style={[styles.detail, { color: soft }]}>{detail}</Text>}
         </View>
         <ProgressRing progress={checked / items.length} color={done} track={line}>

@@ -1,12 +1,13 @@
 import { useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { TextInputInstance } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import type { TextInputInstance, TextInputSubmitEditingEvent } from 'react-native';
 
 import { StorageNotice } from '@/components/notice';
 import { PillButton } from '@/components/pill-button';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
+import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import { createChecklist } from '@/storage/store';
 
@@ -14,6 +15,9 @@ type Draft = { key: number; text: string };
 
 export default function NewListScreen() {
   const { ink, soft, surface, line } = useSky();
+  const { fontScale } = useWindowDimensions();
+  // The close button, the gaps, and a Save button that grows with its label.
+  const titleCap = useHeadingCap('New list', 28, 138 + 42 * fontScale);
   const router = useRouter();
   const navigation = useNavigation();
   const [name, setName] = useState('');
@@ -45,6 +49,20 @@ export default function NewListScreen() {
       return last.text === '' ? after : [...after, { key: last.key + 1, text: '' }];
     });
 
+  // Fast typing can send Return before the next row is on screen, so that row takes the focus once it is.
+  const focusNewRow = useRef(false);
+  const lastKey = drafts[drafts.length - 1].key;
+  useEffect(() => {
+    if (focusNewRow.current) inputs.current[lastKey]?.focus();
+    focusNewRow.current = false;
+  }, [lastKey]);
+
+  const goToNext = (index: number, { nativeEvent }: TextInputSubmitEditingEvent) => {
+    const next = drafts[index + 1];
+    if (next) inputs.current[next.key]?.focus();
+    else focusNewRow.current = nativeEvent.text !== '';
+  };
+
   const field = [styles.field, { color: ink }];
 
   return (
@@ -53,7 +71,7 @@ export default function NewListScreen() {
         header={
           <View style={styles.header}>
             <RoundButton icon="x" label="Close" onPress={() => router.back()} />
-            <Text accessibilityRole="header" style={[styles.title, { color: ink }]}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>
               New list
             </Text>
             <PillButton
@@ -95,7 +113,7 @@ export default function NewListScreen() {
                 submitBehavior="submit"
                 value={text}
                 onChangeText={(next) => edit(key, next)}
-                onSubmitEditing={() => inputs.current[drafts[index + 1]?.key]?.focus()}
+                onSubmitEditing={(event) => goToNext(index, event)}
                 style={field}
               />
               {index < drafts.length - 1 && (

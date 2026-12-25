@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { COLUMN_WIDTH } from '@/constants/layout';
+
 type Props = { header: ReactNode; children: ReactNode; scrollRef?: Ref<ScrollViewInstance> };
 
 export function Screen({ header, children, scrollRef }: Props) {
@@ -28,7 +30,7 @@ export function Screen({ header, children, scrollRef }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  column: { width: '100%', maxWidth: COLUMN_WIDTH, alignSelf: 'center' },
   header: { paddingBottom: 12, gap: 14 },
   content: { gap: 14 },
 });
