@@ -1,0 +1,113 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import { Alert } from 'react-native';
+
+import RootLayout from '@/app/_layout';
+import ChecklistScreen from '@/app/checklist/[id]';
+import ListsScreen from '@/app/index';
+import NewListScreen from '@/app/new';
+import { REFERENCE_NOTICE } from '@/constants/legal';
+import * as database from '@/storage/database';
+
+const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
+
+const open = (initialUrl = '/') => renderRouter(ROUTES, { initialUrl });
+const press = (name: string | RegExp, role = 'button') => fireEvent.press(screen.getByRole(role, { name }));
+const item = (n: number) => screen.getByRole('checkbox', { name: `Item ${n}, SAMPLE` });
+
+afterEach(() => jest.restoreAllMocks());
+
+test('the lists screen shows the lists, marked as samples, and the reference-only notice', async () => {
+  await open();
+
+  for (const name of ['Emergency', 'Takeoff', 'Landing', 'Pre-Flight'])
+    expect(screen.getByRole('button', { name: `${name}, Sample` })).toBeTruthy();
+  expect(screen.getByText(REFERENCE_NOTICE)).toBeTruthy();
+});
+
+test('a tap checks one item, a bounced second tap changes nothing, a later tap unchecks', async () => {
+  await open();
+  await press(/^Takeoff/);
+  expect(item(1)).not.toBeChecked();
+
+  await fireEvent.press(item(1));
+  await fireEvent.press(item(1));
+  expect(item(1)).toBeChecked();
+  expect(item(2)).not.toBeChecked();
+  expect(screen.getByText('1 of 5')).toBeTruthy();
+
+  await act(async () => jest.advanceTimersByTime(1000));
+  await fireEvent.press(item(1));
+  expect(item(1)).not.toBeChecked();
+});
+
+test('an item that could not be saved does not look checked', async () => {
+  await open();
+  await press(/^Landing/);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  jest.spyOn(database, 'writeItemStatus').mockImplementation(() => {
+    throw new Error('disk full');
+  });
+
+  await fireEvent.press(item(1));
+
+  expect(item(1)).not.toBeChecked();
+  expect(screen.getByText(/could not be saved/)).toBeTruthy();
+});
+
+test('starting over asks first while the list is unfinished, then clears it', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await open();
+  await press(/^Pre-Flight/);
+  await fireEvent.press(item(1));
+
+  await press('Start over');
+  expect(item(1)).toBeChecked();
+
+  await act(async () => alert.mock.calls[0][2]?.find(({ text }) => text === 'Start over')?.onPress?.());
+  expect(item(1)).not.toBeChecked();
+});
+
+test('a finished list says so', async () => {
+  await open();
+  await press(/^Emergency/);
+  for (const n of [1, 2, 3, 4, 5]) await fireEvent.press(item(n));
+
+  expect(screen.getByText('Complete')).toBeTruthy();
+});
+
+test('a new list is saved and shown last', async () => {
+  await open();
+  await press('New list');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  await fireEvent.changeText(screen.getByLabelText('List name'), 'Fuel stop');
+  await fireEvent.changeText(screen.getByLabelText('Item 1'), 'First thing');
+  await fireEvent.changeText(screen.getByLabelText('Item 2'), 'Second thing');
+  await press('Save');
+
+  expect(screen).toHavePathname('/');
+  await press('Fuel stop');
+  expect(screen.getByRole('checkbox', { name: 'First thing' })).toBeTruthy();
+  expect(screen.getByRole('checkbox', { name: 'Second thing' })).toBeTruthy();
+});
+
+test('closing a started list asks before dropping it', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await open();
+  await press('New list');
+  await fireEvent.changeText(screen.getByLabelText('List name'), 'Half typed');
+
+  await press('Close');
+
+  expect(alert.mock.calls[0][0]).toBe('Discard this list?');
+  expect(screen).toHavePathname('/new');
+});
+
+test('a list id that does not exist shows a way back', async () => {
+  await open('/checklist/nope');
+
+  expect(screen.getByText(/was not found/)).toBeTruthy();
+  await press('Back to lists');
+  expect(screen).toHavePathname('/');
+});
