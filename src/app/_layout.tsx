@@ -4,18 +4,18 @@ import { SkyBackdrop } from '@/components/sky-backdrop';
 import { useSky } from '@/hooks/use-sky';
 
 export default function RootLayout() {
-  const { ground, ink } = useSky();
+  const { ground } = useSky();
 
   return (
     <Stack
       // Per screen, not once behind the stack, so screens stay opaque while one slides over another.
       screenLayout={({ children }) => <SkyBackdrop>{children}</SkyBackdrop>}
       screenOptions={{
-        headerStyle: { backgroundColor: ground },
-        headerTintColor: ink,
-        headerShadowVisible: false,
+        headerShown: false,
         contentStyle: { backgroundColor: ground },
       }}
-    />
+    >
+      <Stack.Screen name="new" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+    </Stack>
   );
 }

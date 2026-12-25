@@ -5,7 +5,9 @@ paths:
 ---
 # Storage and progress
 
-No storage library is chosen yet. Choosing one is a dependency decision plus an ADR.
+Lists, items and progress live in SQLite (`expo-sqlite`, ADR 0002). SQL stays in `src/storage/database.ts`; screens use `src/storage/store.ts`. Tests run the real SQL on Node's SQLite through `src/__mocks__/expo-sqlite.js`.
+
+A schema change raises `SCHEMA_VERSION` and adds a step for each older version; never edit the version 1 tables in place once the app has shipped.
 
 - Persist each check before showing it as checked. Never batch progress to save on background: the app can be killed without warning.
 - A run of a checklist holds its own snapshot of the content, so edits and updates don't change it mid-run.
