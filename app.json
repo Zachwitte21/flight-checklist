@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Flight Checklist",
+    "name": "Project Bo",
     "slug": "flight-checklist",
     "scheme": "flightchecklist",
     "version": "1.0.0",
@@ -8,6 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.zacharywitte.flight-checklist.beta",
       "supportsTablet": true,
       "icon": {
         "light": "./assets/icon.png",
