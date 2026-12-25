@@ -1,13 +1,14 @@
-import { ScrollView, StyleSheet, Text, useColorScheme } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { REFERENCE_NOTICE } from '@/constants/legal';
+import { useSky } from '@/hooks/use-sky';
 
 export default function HomeScreen() {
-  const color = useColorScheme() === 'dark' ? '#fff' : '#000';
+  const { ink } = useSky();
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      <Text style={[styles.notice, { color }]}>{REFERENCE_NOTICE}</Text>
+      <Text style={[styles.notice, { color: ink }]}>{REFERENCE_NOTICE}</Text>
     </ScrollView>
   );
 }
