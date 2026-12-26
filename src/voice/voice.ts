@@ -176,6 +176,8 @@ function releaseAudio() {
   if (state.phase !== 'off' || saying || Platform.OS !== 'ios') return;
   try {
     Recognizer.setAudioSessionActiveIOS(false, { notifyOthersOnDeactivation: true });
+    // Back to the category the app opened with, so a Bluetooth headset can be seen again.
+    Recognizer.setCategoryIOS({ category: 'soloAmbient', categoryOptions: [], mode: 'default' });
   } catch (error) {
     console.warn(error);
   }

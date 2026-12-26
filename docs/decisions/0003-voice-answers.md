@@ -20,3 +20,4 @@ Consequences:
 - A wrong check is possible if someone else says the answer while the app listens. Tests in a noisy cockpit decide whether this leaves testing.
 - Schema version 2 adds `answer` to items and a `settings` table for the chosen mic. Older installs upgrade on first open and keep their lists and progress.
 - The recognizer cannot list the connected devices, so the mic picker offers three routes and the system picks the actual headset.
+- The mic picker shows only while a headset, earbuds or a Bluetooth speaker is connected. `modules/audio-devices` is our own iOS code for that: no package, permission or network. Apple does not say whether a Bluetooth device is a headset or a speaker, so both count. Android ignores the mic choice, so the picker never shows there.
