@@ -72,12 +72,20 @@ export function ChecklistRun({ checklist, onBack }: Props) {
           <View style={styles.header}>
             <RoundButton icon="arrow-left" label="Back to lists" onPress={onBack} />
             <View style={styles.words}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>
+              <Text
+                accessibilityRole="header"
+                accessibilityLabel={complete ? `${name}, Complete` : name}
+                accessibilityLiveRegion="polite"
+                maxFontSizeMultiplier={titleCap}
+                style={[styles.title, { color: ink }]}
+              >
                 {name}
               </Text>
-              <Text accessibilityLiveRegion="polite" style={[styles.count, { color: soft }]}>
-                {complete ? 'Complete' : `${checked} of ${items.length}`}
-              </Text>
+              {!complete && (
+                <Text accessibilityLiveRegion="polite" style={[styles.count, { color: soft }]}>
+                  {`${checked} of ${items.length}`}
+                </Text>
+              )}
             </View>
           </View>
           <ProgressBar progress={checked / items.length} />

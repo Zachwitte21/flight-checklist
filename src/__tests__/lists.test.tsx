@@ -70,13 +70,14 @@ test('starting over clears an unfinished list at once', async () => {
   expect(item(1)).not.toBeChecked();
 });
 
-test('a finished list says so', async () => {
+test('a finished list says so to screen readers only', async () => {
   save('Emergency');
   await open();
   await press(/^Emergency/);
   for (const n of [1, 2, 3, 4, 5]) await fireEvent.press(item(n));
 
-  expect(screen.getByText('Complete')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Emergency, Complete' })).toBeTruthy();
+  expect(screen.queryByText('Complete')).toBeNull();
 });
 
 test('the progress ring waits for the first check, and a finished list shows only its mark', async () => {
