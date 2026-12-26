@@ -6,6 +6,7 @@ import { MicMenu } from '@/components/mic-menu';
 import type { Anchor } from '@/components/mic-menu';
 import { RoundButton } from '@/components/round-button';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useHeadset } from '@/voice/headset';
 import { MICS } from '@/voice/mic';
 import type { Mic } from '@/voice/mic';
 
@@ -13,7 +14,12 @@ type Props = { mic: Mic; onPick: (mic: Mic) => void };
 
 const EASE = Easing.out(Easing.cubic);
 
-export function MicPicker({ mic, onPick }: Props) {
+// With nothing else connected, every choice is the device's own mic and speaker.
+export function MicPicker(props: Props) {
+  return useHeadset() ? <Picker {...props} /> : null;
+}
+
+function Picker({ mic, onPick }: Props) {
   const button = useRef<ViewInstance>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const reduced = useReducedMotion();

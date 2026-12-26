@@ -12,6 +12,29 @@ import * as database from '@/storage/database';
 import { answersFor, readAnswer, soundsLikeAnswer } from '@/voice/answer';
 import { ROUTES as MIC_ROUTES } from '@/voice/mic';
 
+const mockHeadset = { connected: true, changed: () => undefined as void };
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  requireOptionalNativeModule: () => ({
+    hasHeadset: () => mockHeadset.connected,
+    addListener: (_: string, listener: () => void) => {
+      mockHeadset.changed = listener;
+      return { remove: () => undefined };
+    },
+  }),
+}));
+const plug = (connected: boolean) =>
+  act(async () => {
+    mockHeadset.connected = connected;
+    mockHeadset.changed();
+  });
+
+// The menu opens only once the button has a place on screen, which tests never give it.
+const placeMicButton = () => {
+  const place = View.prototype as unknown as { measureInWindow: (done: (...frame: number[]) => void) => void };
+  jest.spyOn(place, 'measureInWindow').mockImplementation((done) => done(20, 200, 160, 56));
+};
+
 const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
 
 const native = Recognizer as unknown as { emit: (name: string, event?: unknown) => void };
@@ -49,7 +72,10 @@ async function openList(items: [text: string, answer?: string][]) {
   return name;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockHeadset.connected = true;
+});
 afterEach(() => jest.restoreAllMocks());
 
 test.each([
@@ -99,6 +125,7 @@ test('an answer said right after the item counts, checks it, and reads the next 
   expect(item('Second thing')).toBeChecked();
   expect(spoken().at(-1)).toBe(`${name} complete`);
   expect(screen.queryByRole('button', { name: 'Stop voice' })).toBeNull();
+  await finishTalking();
 });
 
 test('silence and other talk never check anything', async () => {
@@ -263,8 +290,7 @@ test('leaving the app or the checklist turns the mic off', async () => {
 });
 
 test('the mic drops down over the checklist, and a pick is kept and used', async () => {
-  const place = View.prototype as unknown as { measureInWindow: (done: (...frame: number[]) => void) => void };
-  jest.spyOn(place, 'measureInWindow').mockImplementation((done) => done(20, 200, 160, 56));
+  placeMicButton();
   const name = await openList([['First thing'], ['Second thing']]);
 
   await press('Mic: Headset. Change');
@@ -284,4 +310,36 @@ test('the mic drops down over the checklist, and a pick is kept and used', async
   await press('Start voice');
   expect(Recognizer.setCategoryIOS).toHaveBeenCalledWith(MIC_ROUTES.device);
   await press('Stop voice');
+});
+
+test('the mic button is there only while a headset is connected, and a pick survives unplugging', async () => {
+  placeMicButton();
+  mockHeadset.connected = false;
+  await openList([['First thing']]);
+  const micButton = () => screen.queryByRole('button', { name: /^Mic: / });
+  expect(micButton()).toBeNull();
+  expect(screen.getByRole('button', { name: 'Start voice' })).toBeTruthy();
+
+  await plug(true);
+  await press(/^Mic: /);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Headset sound, device mic' }));
+  await wait(300);
+  await press(/^Mic: /);
+  await plug(false);
+  expect(micButton()).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+
+  await plug(true);
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Mic: Headset sound, device mic. Change' })).toBeTruthy();
+});
+
+test('stopping voice puts the audio route back, so a Bluetooth headset can be seen again', async () => {
+  await openList([['First thing']]);
+  await press('Start voice');
+  await readItem();
+  await press('Stop voice');
+  expect(Recognizer.setCategoryIOS).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'playAndRecord' }));
+  await emit('end');
+  expect(Recognizer.setCategoryIOS).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'soloAmbient' }));
 });
