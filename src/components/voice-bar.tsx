@@ -1,13 +1,12 @@
-import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { MicButton } from '@/components/mic-button';
+import { MicPicker } from '@/components/mic-picker';
 import { PillButton } from '@/components/pill-button';
 import { RoundButton } from '@/components/round-button';
 import { VOICE_TEXT_CAP } from '@/constants/layout';
 import { useSky } from '@/hooks/use-sky';
 import { useVoiceGuard } from '@/hooks/use-voice-guard';
-import { useChecklists } from '@/storage/store';
+import { saveMic, useChecklists } from '@/storage/store';
 import { startVoice, stopVoice, useVoice } from '@/voice/voice';
 import type { Script } from '@/voice/voice';
 
@@ -18,7 +17,6 @@ const PHASES = { off: '', opening: 'Opening the mic', talking: 'Reading', listen
 export function VoiceBar({ script }: Props) {
   useVoiceGuard();
   const { ink, soft, surface, line } = useSky();
-  const router = useRouter();
   const { mic } = useChecklists();
   const { phase, prompt, heard } = useVoice();
 
@@ -26,7 +24,7 @@ export function VoiceBar({ script }: Props) {
     return (
       <View style={styles.row}>
         <PillButton icon="mic" label="Start voice" onPress={() => startVoice(script(), mic)} />
-        <MicButton mic={mic} onPress={() => router.push('/mic')} />
+        <MicPicker mic={mic} onPick={saveMic} />
       </View>
     );
   }

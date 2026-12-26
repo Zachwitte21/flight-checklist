@@ -2,17 +2,17 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule as Recognizer } from 'expo-speech-recognition';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import RootLayout from '@/app/_layout';
 import ChecklistScreen from '@/app/checklist/[id]';
 import ListsScreen from '@/app/index';
-import MicScreen from '@/app/mic';
 import NewListScreen from '@/app/new';
 import * as database from '@/storage/database';
 import { answersFor, readAnswer, soundsLikeAnswer } from '@/voice/answer';
+import { ROUTES as MIC_ROUTES } from '@/voice/mic';
 
-const ROUTES = { _layout: RootLayout, index: ListsScreen, mic: MicScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
+const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
 
 const native = Recognizer as unknown as { emit: (name: string, event?: unknown) => void };
 const emit = (name: string, event?: unknown) => act(async () => native.emit(name, event));
@@ -195,4 +195,26 @@ test('leaving the app or the checklist turns the mic off', async () => {
   await readItem();
   await press('Back to lists');
   expect(Recognizer.abort).toHaveBeenCalledTimes(2);
+});
+
+test('the mic drops down over the checklist, and a pick is kept and used', async () => {
+  const place = View.prototype as unknown as { measureInWindow: (done: (...frame: number[]) => void) => void };
+  jest.spyOn(place, 'measureInWindow').mockImplementation((done) => done(20, 200, 160, 56));
+  const name = await openList([['First thing'], ['Second thing']]);
+
+  await press('Mic: Headset. Change');
+  expect(screen.getByRole('radio', { name: 'Headset' })).toBeChecked();
+  await press('Close mic menu');
+  expect(screen.queryByRole('radio')).toBeNull();
+
+  await press('Mic: Headset. Change');
+  await fireEvent.press(screen.getByRole('radio', { name: 'This device' }));
+  expect(screen.queryByRole('radio')).toBeNull();
+  await press('Back to lists');
+  await press(name);
+  expect(screen.getByRole('button', { name: 'Mic: This device. Change' })).toBeTruthy();
+
+  await press('Start voice');
+  expect(Recognizer.setCategoryIOS).toHaveBeenCalledWith(MIC_ROUTES.device);
+  await press('Stop voice');
 });
