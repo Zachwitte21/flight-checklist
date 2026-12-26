@@ -319,6 +319,7 @@ test('the mic button is there only while a headset is connected, and a pick surv
   const micButton = () => screen.queryByRole('button', { name: /^Mic: / });
   expect(micButton()).toBeNull();
   expect(screen.getByRole('button', { name: 'Start voice' })).toBeTruthy();
+  expect(screen.getByTestId('mic-slot')).toHaveStyle({ width: 56 });
 
   await plug(true);
   await press(/^Mic: /);
