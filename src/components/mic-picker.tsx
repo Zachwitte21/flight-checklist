@@ -20,9 +20,8 @@ export function MicPicker({ mic, onPick }: Props) {
   const shown = useAnimatedValue(0);
   const { icon, label } = MICS[mic];
 
-  // Not on the native driver, which cannot animate the menu's height.
   const slide = (toValue: number, then?: () => void) =>
-    Animated.timing(shown, { toValue, duration: reduced ? 0 : 240, easing: EASE, useNativeDriver: false }).start(then);
+    Animated.timing(shown, { toValue, duration: reduced ? 0 : 240, easing: EASE, useNativeDriver: true }).start(then);
 
   const open = () =>
     button.current?.measureInWindow((x, y, width, height) => {

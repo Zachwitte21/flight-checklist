@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,13 +13,11 @@ type Props = { anchor: Anchor; shown: Animated.Value; mic: Mic; onPick: (mic: Mi
 const EDGE = 12;
 const GAP = 8;
 const WIDTH = 360;
-const BORDER = 1;
 
 export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
   const { ink, line, menu, done } = useSky();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const [height, setHeight] = useState(0);
 
   // The button moves when the screen turns, and the menu would be left behind.
   useEffect(() => {
@@ -41,21 +39,23 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
       onRequestClose={onClose}
     >
       <Pressable accessibilityRole="button" accessibilityLabel="Close mic menu" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="box-none" style={[styles.place, { top, height: Math.max(0, anchor.y - GAP - top), left: x, width }]}>
-        <Animated.View
-          style={[
-            styles.menu,
-            { backgroundColor: menu, borderColor: line },
-            {
-              opacity: shown.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
-              height: shown.interpolate({ inputRange: [0, 1], outputRange: [0, height] }),
-            },
-          ]}
-        >
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.place,
+          { top, height: Math.max(0, anchor.y - GAP - top), left: x, width },
+          {
+            opacity: shown.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+            // Grows out of the middle of the button.
+            transformOrigin: [anchor.x + anchor.width / 2 - x, anchor.y + anchor.height / 2 - top, 0],
+            transform: [{ scale: shown }],
+          },
+        ]}
+      >
+        <View style={[styles.menu, { backgroundColor: menu, borderColor: line }]}>
           <ScrollView
             accessibilityRole="radiogroup"
             bounces={false}
-            onContentSizeChange={(_, content) => setHeight(content + 2 * BORDER)}
             style={styles.window}
             contentContainerStyle={styles.rows}
           >
@@ -74,8 +74,8 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
               </Pressable>
             ))}
           </ScrollView>
-        </Animated.View>
-      </View>
+        </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   menu: {
     maxHeight: '100%',
     borderRadius: 24,
-    borderWidth: BORDER,
+    borderWidth: 1,
     boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
   },
   window: { borderRadius: 23 },
