@@ -4,7 +4,16 @@ import type { ExpoSpeechRecognitionErrorCode, ExpoSpeechRecognitionResultEvent }
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { isExactAnswer, phrasesFor, readAnswer, soundsLikeAnswer, toWords, withoutOwnWords } from '@/voice/answer';
+import {
+  interruption,
+  isExactAnswer,
+  ownWordsOf,
+  phrasesFor,
+  readAnswer,
+  soundsLikeAnswer,
+  toWords,
+  withoutOwnWords,
+} from '@/voice/answer';
 import type { Answer } from '@/voice/answer';
 import { ROUTES } from '@/voice/mic';
 import type { Mic } from '@/voice/mic';
@@ -25,7 +34,9 @@ type State = { phase: Phase; prompt: Prompt | null; heard: string; problem: Prob
 const QUIET_MS = 150;
 // Older iOS versions give no final result while the mic stays open, so words that stop changing count as finished.
 const SETTLE_MS = 1000;
-const EXACT_SETTLE_MS = 400;
+const EXACT_SETTLE_MS = 300;
+// An answer sooner than this is left over from the item before: nobody has heard this one yet.
+const TOO_SOON_MS = 600;
 const RETRY_MS = 300;
 const CLOSE_LIMIT_MS = 1500;
 const MAX_FAILURES = 5;
@@ -50,6 +61,7 @@ let turn = 0;
 let failures = 0;
 let micOpen = false;
 let talked = false;
+let readingSince: number | null = null;
 let saying = false;
 // Words of the unfinished sentence, and how many of them were already dealt with.
 let words: string[] = [];
@@ -150,7 +162,7 @@ function step() {
     ownWords = new Set();
     return talk(prompt.speak);
   }
-  ownWords = new Set(toWords(prompt.speak));
+  ownWords = ownWordsOf(prompt.speak);
   openMic();
 }
 
@@ -171,15 +183,19 @@ function releaseAudio() {
 
 function talk(speak: string) {
   const mine = turn;
+  readingSince = null;
   set({ phase: 'talking' });
   Speech.speak(speak, {
     language: 'en-US',
+    onStart: () => {
+      if (mine === turn) readingSince = Date.now();
+    },
     onDone: () => {
       if (mine !== turn) return;
       talked = true;
       if (!micOpen) return later(QUIET_MS, openMic);
-      // Anything said while the item was still being read does not answer it.
-      used = words.length;
+      // An answer still settling counts. Anything else heard during the reading does not.
+      if (!pending) used = words.length;
       set({ phase: 'listening' });
     },
     onError: () => {
@@ -231,29 +247,32 @@ function onResult({ isFinal, results }: ExpoSpeechRecognitionResultEvent) {
   failures = 0;
   words = toWords(best.transcript);
   const total = words.length;
-  if (state.phase === 'talking') {
-    if (isFinal) words = [];
-    return;
-  }
-
+  const reading = state.phase === 'talking';
+  const answers = state.prompt?.answers ?? [];
+  if (reading && (readingSince === null || Date.now() - readingSince < TOO_SOON_MS)) used = total;
+  const fresh = words.slice(used);
   // The tail of the app's own voice can still arrive after it has stopped.
-  const heard = withoutOwnWords(words.slice(used), ownWords, state.prompt?.answers ?? []).join(' ');
+  const heard = reading ? (interruption(fresh, ownWords, answers) ?? '') : withoutOwnWords(fresh, ownWords, answers).join(' ');
   // iOS gives unfinished words a confidence of 0, which means unknown.
   const confidence = best.confidence > 0 ? best.confidence : null;
   const finish = () => {
     clearTimeout(timer);
     pending = '';
-    ownWords = new Set();
+    if (state.phase !== 'talking') ownWords = new Set();
     used = isFinal ? 0 : total;
     if (isFinal) words = [];
     if (heard) decide(heard, confidence);
   };
 
   if (isFinal) return finish();
+  if (reading && !heard && pending) {
+    clearTimeout(timer);
+    pending = '';
+  }
   if (!heard || heard === pending) return;
   pending = heard;
   set({ heard });
-  later(isExactAnswer(heard, state.prompt?.answers ?? []) ? EXACT_SETTLE_MS : SETTLE_MS, finish);
+  later(reading || isExactAnswer(heard, answers) ? EXACT_SETTLE_MS : SETTLE_MS, finish);
 }
 
 function decide(heard: string, confidence: number | null) {
@@ -267,6 +286,9 @@ function decide(heard: string, confidence: number | null) {
 }
 
 function closeMicAfter(act: () => boolean) {
+  // Cuts the reading short when the answer came in the middle of it.
+  turn++;
+  Speech.stop().catch(() => undefined);
   // Closing comes first, so the screen update that follows a save does not restart this item.
   set({ phase: 'closing' });
   if (act()) closeMic();

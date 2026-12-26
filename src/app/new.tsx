@@ -159,7 +159,7 @@ export default function NewListScreen() {
           ))}
         </View>
         <Text style={[styles.hint, { color: soft }]}>
-          {'"Say" is what checks the item by voice. Leave it empty for "check". Use commas between choices.'}
+          {'"Say" is what checks the item by voice. Leave it empty for "check" or "complete". Use commas between choices.'}
         </Text>
       </Screen>
     </KeyboardAvoidingView>
