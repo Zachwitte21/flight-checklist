@@ -1,17 +1,16 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Alert, TextInput } from 'react-native';
 
 import RootLayout from '@/app/_layout';
 import ChecklistScreen from '@/app/checklist/[id]';
 import ListsScreen from '@/app/index';
-import MicScreen from '@/app/mic';
 import NewListScreen from '@/app/new';
 import { REFERENCE_NOTICE } from '@/constants/legal';
 import * as database from '@/storage/database';
 import { createChecklist } from '@/storage/store';
 
-const ROUTES = { _layout: RootLayout, index: ListsScreen, mic: MicScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
+const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
 
 const open = (initialUrl = '/') => renderRouter(ROUTES, { initialUrl });
 const press = (name: string | RegExp, role = 'button') => fireEvent.press(screen.getByRole(role, { name }));
@@ -60,27 +59,44 @@ test('an item that could not be saved does not look checked', async () => {
   expect(screen.getByText(/could not be saved/)).toBeTruthy();
 });
 
-test('starting over asks first while the list is unfinished, then clears it', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+test('starting over clears an unfinished list at once', async () => {
   save('Pre-Flight');
   await open();
   await press(/^Pre-Flight/);
+  expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled();
   await fireEvent.press(item(1));
 
   await press('Start over');
-  expect(item(1)).toBeChecked();
-
-  await act(async () => alert.mock.calls[0][2]?.find(({ text }) => text === 'Start over')?.onPress?.());
   expect(item(1)).not.toBeChecked();
 });
 
-test('a finished list says so', async () => {
+test('a finished list says so to screen readers only', async () => {
   save('Emergency');
   await open();
   await press(/^Emergency/);
   for (const n of [1, 2, 3, 4, 5]) await fireEvent.press(item(n));
 
-  expect(screen.getByText('Complete')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Emergency, Complete' })).toBeTruthy();
+  expect(screen.queryByText('Complete')).toBeNull();
+});
+
+test('the progress ring waits for the first check, and a finished list shows only its mark', async () => {
+  save('Climb');
+  await open();
+  const row = () => within(screen.getByRole('button', { name: /^Climb/ }));
+  expect(row().queryByTestId('ring')).toBeNull();
+
+  await press(/^Climb/);
+  await fireEvent.press(item(1));
+  await press('Back to lists');
+  expect(row().getByTestId('ring')).toBeTruthy();
+  expect(row().getByText('1 of 5')).toBeTruthy();
+
+  await press(/^Climb/);
+  for (const n of [2, 3, 4, 5]) await fireEvent.press(item(n));
+  await press('Back to lists');
+  expect(screen.getByRole('button', { name: 'Climb, Complete' })).toBeTruthy();
+  expect(row().queryByText('Complete')).toBeNull();
 });
 
 test('a new list is saved and shown last', async () => {

@@ -1,6 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
@@ -62,13 +62,7 @@ export function ChecklistRun({ checklist, onBack }: Props) {
     if (setItemStatus(item.id, status)) tapFeedback(status === 'done' && checked + 1 === items.length);
   };
 
-  const askToStartOver = () => {
-    if (complete) return startOver(checklist.id);
-    Alert.alert('Start over?', `This clears ${checked} of ${items.length} checked items in ${name}.`, [
-      { text: 'Keep going', style: 'cancel' },
-      { text: 'Start over', style: 'destructive', onPress: () => startOver(checklist.id) },
-    ]);
-  };
+  const restart = () => startOver(checklist.id);
 
   return (
     <Screen
@@ -78,17 +72,38 @@ export function ChecklistRun({ checklist, onBack }: Props) {
           <View style={styles.header}>
             <RoundButton icon="arrow-left" label="Back to lists" onPress={onBack} />
             <View style={styles.words}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>
-                {name}
-              </Text>
-              <Text accessibilityLiveRegion="polite" style={[styles.count, { color: soft }]}>
-                {complete ? 'Complete' : `${checked} of ${items.length}`}
-              </Text>
+              {/* The label is on a View because iOS keeps a Text's old label until its words change. */}
+              <View
+                accessible
+                accessibilityRole="header"
+                accessibilityLabel={complete ? `${name}, Complete` : name}
+                accessibilityLiveRegion="polite"
+              >
+                <Text maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>{name}</Text>
+              </View>
+              {!complete && (
+                <Text accessibilityLiveRegion="polite" style={[styles.count, { color: soft }]}>
+                  {`${checked} of ${items.length}`}
+                </Text>
+              )}
             </View>
           </View>
           <ProgressBar progress={checked / items.length} />
+        </>
+      }
+      footer={
+        <>
           <VoiceProblem />
-          {(!complete || voiceOn) && <VoiceBar script={() => checklistScript(checklist.id)} />}
+          {complete && !voiceOn ? (
+            <PillButton icon="rotate-ccw" label="Start over" filled onPress={restart} />
+          ) : (
+            <View style={styles.controls}>
+              <RoundButton icon="rotate-ccw" label="Start over" disabled={checked === 0} onPress={restart} />
+              <View style={styles.voice}>
+                <VoiceBar script={() => checklistScript(checklist.id)} />
+              </View>
+            </View>
+          )}
         </>
       }
     >
@@ -99,7 +114,6 @@ export function ChecklistRun({ checklist, onBack }: Props) {
           <ItemRow key={item.id} item={item} onToggle={() => toggle(item)} onLayout={(event) => place(item.id, event)} />
         ))}
       </View>
-      {checked > 0 && <PillButton icon="rotate-ccw" label="Start over" filled={complete} onPress={askToStartOver} />}
     </Screen>
   );
 }
@@ -107,6 +121,8 @@ export function ChecklistRun({ checklist, onBack }: Props) {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   words: { flex: 1 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  voice: { flex: 1 },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: -0.7 },
   count: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   card: { borderRadius: 34, borderWidth: 1, padding: 6 },
