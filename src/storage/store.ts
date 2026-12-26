@@ -7,10 +7,11 @@ import {
   openChecklistDatabase,
   readChecklists,
   readSetting,
+  rewriteChecklist,
   writeItemStatus,
   writeSetting,
 } from '@/storage/database';
-import type { Checklist, ItemStatus } from '@/storage/database';
+import type { Checklist, ItemEdit, ItemStatus } from '@/storage/database';
 import { DEFAULT_MIC, isMic } from '@/voice/mic';
 import type { Mic } from '@/voice/mic';
 
@@ -65,6 +66,8 @@ function subscribe(listener: () => void) {
 
 export const useChecklists = (): State => useSyncExternalStore(subscribe, getState);
 
+export const useChecklist = (id: string) => useChecklists().checklists.find((checklist) => checklist.id === id);
+
 export const findChecklist = (id: string) => getState().checklists.find((checklist) => checklist.id === id);
 
 export const saveMic = (mic: Mic) => save((open) => writeSetting(open, MIC, mic));
@@ -82,3 +85,6 @@ export const createChecklist = (name: string, items: { text: string; answer: str
       items: items.map(({ text, answer }) => ({ text, answer, response: null })),
     }),
   );
+
+export const updateChecklist = (checklistId: string, name: string, items: ItemEdit[]) =>
+  save((open) => rewriteChecklist(open, checklistId, name, items));
