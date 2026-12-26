@@ -5,7 +5,11 @@ const EXTRA_WORDS = 3;
 const MIN_CONFIDENCE = 0.3;
 
 // The recognizer sometimes spells the spoken word "check" these ways.
-const CHECK = ['check', 'checked', 'cheque', 'czech'];
+const SPELLINGS: Record<string, string[]> = {
+  check: ['check', 'checked', 'cheque', 'czech'],
+  complete: ['complete', 'completed'],
+};
+const DEFAULT_ANSWERS = ['check', 'complete'];
 const REPEAT = ['repeat', 'say again'];
 const BACK = ['go back'];
 const HOLD = /\b(?:not|no|never|wait|hold|stop|stand ?by|don't|didn't|isn't|can't|cannot|haven't|won't|uncheck)\b/;
@@ -26,21 +30,52 @@ export function toWords(text: string): string[] {
 const plain = (text: string) => toWords(text).join(' ');
 const holds = (text: string, phrase: string) => ` ${text} `.includes(` ${phrase} `);
 
-// One item can take several answers, typed with commas between them. With none typed, the answer is "check".
+// One item can take several answers, typed with commas between them. With none typed, "check" and "complete" both work.
 export function answersFor(typed: string | null): string[] {
   const answers = (typed ?? '').split(',').map((answer) => answer.trim()).filter((answer) => plain(answer) !== '');
-  return answers.length > 0 ? answers : ['check'];
+  return answers.length > 0 ? answers : DEFAULT_ANSWERS;
 }
 
-const accepted = (answers: string[]) => answers.map(plain).flatMap((answer) => (answer === 'check' ? CHECK : [answer]));
+const accepted = (answers: string[]) => answers.map(plain).flatMap((answer) => SPELLINGS[answer] ?? [answer]);
 
 export const phrasesFor = (answers: string[]) => [...new Set([...answers, ...REPEAT, ...BACK])];
 
 export const isExactAnswer = (heard: string, answers: string[]) => accepted(answers).includes(plain(heard));
 
-// True when reading this text aloud could be mistaken for the pilot's answer.
-export const soundsLikeAnswer = (spoken: string, answers: string[]) =>
-  [...accepted(answers), ...REPEAT, ...BACK].some((phrase) => holds(plain(spoken), phrase));
+// How many letters differ between two words.
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length];
+}
+
+// True when the mic could take this text, read aloud, for the pilot's answer. Close words count, since it can mishear.
+export function soundsLikeAnswer(spoken: string, answers: string[]): boolean {
+  const words = toWords(spoken);
+  return [...accepted(answers), ...REPEAT, ...BACK].some((phrase) => {
+    const size = phrase.split(' ').length;
+    const near = Math.floor(phrase.length * 0.4);
+    return words.some((_, i) => i + size <= words.length && distance(words.slice(i, i + size).join(' '), phrase) <= near);
+  });
+}
+
+// "Not" in an item is still a reason to doubt what follows it, so it never counts as the app's own word.
+export const ownWordsOf = (spoken: string) => new Set(toWords(spoken).filter((word) => !HOLD.test(word)));
+
+// The answer that ends what was heard, if all before it is the app's own reading. Null when anything is unclear.
+export function interruption(heard: string[], own: Set<string>, answers: string[]): string | null {
+  for (const phrase of [...accepted(answers), ...REPEAT, ...BACK]) {
+    const said = phrase.split(' ');
+    const before = heard.slice(0, -said.length);
+    if (heard.slice(-said.length).join(' ') === phrase && before.every((word) => own.has(word) || said.includes(word))) return phrase;
+  }
+  return null;
+}
 
 // Drops the app's own words from the front, but never the start of an answer.
 export function withoutOwnWords(heard: string[], own: Set<string>, answers: string[]): string[] {

@@ -20,6 +20,11 @@ const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 const item = (name: string) => screen.getByRole('checkbox', { name });
 const spoken = () => jest.mocked(Speech.speak).mock.calls.map(([words]) => words);
+const startTalking = (ms = 1000) =>
+  act(async () => {
+    jest.mocked(Speech.speak).mock.lastCall?.[1]?.onStart?.();
+    jest.advanceTimersByTime(ms);
+  });
 const finishTalking = () => act(async () => jest.mocked(Speech.speak).mock.lastCall?.[1]?.onDone?.());
 const hear = (transcript: string, isFinal = true) =>
   emit('result', { isFinal, results: [{ transcript, confidence: isFinal ? 0.9 : 0, segments: [] }] });
@@ -71,7 +76,7 @@ test('typed answers replace "check", and commas give a choice', () => {
   expect(readAnswer('3 green', 0.9, answers)).toBe('check');
   expect(readAnswer('not required', 0.9, answers)).toBe('check');
   expect(readAnswer('check', 0.9, answers)).toBe('ignored');
-  expect(answersFor(' , ')).toEqual(['check']);
+  expect(answersFor(' , ')).toEqual(['check', 'complete']);
   expect(soundsLikeAnswer('Gear, three green', answers)).toBe(true);
 });
 
@@ -83,7 +88,7 @@ test('an answer said right after the item counts, checks it, and reads the next 
 
   await hear('thing check', false);
   expect(item('First thing')).not.toBeChecked();
-  await wait(400);
+  await wait(300);
   expect(item('First thing')).toBeChecked();
   await emit('end');
   await readItem();
@@ -96,13 +101,11 @@ test('an answer said right after the item counts, checks it, and reads the next 
   expect(screen.queryByRole('button', { name: 'Stop voice' })).toBeNull();
 });
 
-test('silence, other talk and words said while the item is read never check anything', async () => {
+test('silence and other talk never check anything', async () => {
   await openList([['First thing'], ['Second thing']]);
   await press('Start voice');
   await emit('start');
-  await hear('check', false);
   await finishTalking();
-  await hear('check', false);
   await wait(60_000);
   await hear('check what was that noise over there');
   await wait(60_000);
@@ -111,6 +114,68 @@ test('silence, other talk and words said while the item is read never check anyt
   expect(spoken()).toEqual(['First thing']);
   await press('Stop voice');
 });
+
+test('an answer in the middle of the reading checks the item, stops the reading and moves on', async () => {
+  await openList([['First long thing'], ['Second thing']]);
+  await press('Start voice');
+  await emit('start');
+  await startTalking();
+  await hear('first long', false);
+  await hear('first long complete', false);
+  jest.mocked(Speech.stop).mockClear();
+  await wait(300);
+  expect(item('First long thing')).toBeChecked();
+  expect(item('Second thing')).not.toBeChecked();
+  expect(Speech.stop).toHaveBeenCalled();
+  await emit('end');
+  await emit('start');
+  expect(spoken()).toEqual(['First long thing', 'Second thing']);
+
+  // The same word again, before the second item can have been heard.
+  await startTalking(200);
+  await hear('check');
+  await wait(1000);
+  expect(item('Second thing')).not.toBeChecked();
+  await press('Stop voice');
+});
+
+test('an answer that is still settling when the reading ends counts once', async () => {
+  await openList([['First thing'], ['Second thing'], ['Third thing']]);
+  await press('Start voice');
+  await emit('start');
+  await startTalking();
+  await hear('first check', false);
+  await finishTalking();
+  await wait(300);
+  expect(item('First thing')).toBeChecked();
+  expect(item('Second thing')).not.toBeChecked();
+  await press('Stop voice');
+});
+
+test('other talk, doubt and a word that turns into another never interrupt the reading', async () => {
+  await openList([['Do not touch the lever'], ['Second thing']]);
+  await press('Start voice');
+  await emit('start');
+  await startTalking();
+  await hear('did you check', false);
+  await wait(1000);
+  await hear('do not check', false);
+  await wait(1000);
+  await hear('check', false);
+  await wait(200);
+  await hear('checklist', false);
+  await wait(1000);
+  await finishTalking();
+  await wait(5000);
+  expect(item('Do not touch the lever')).not.toBeChecked();
+  expect(spoken()).toEqual(['Do not touch the lever']);
+  await press('Stop voice');
+});
+
+test.each([['Clear the deck', true], ['Clock', true], ['Mags checked', true], ['Paperwork completed', true], ['Fuel pump', false]])(
+  '"%s" read aloud could pass for an answer: %s',
+  (text, close) => expect(soundsLikeAnswer(text, answersFor(null))).toBe(close),
+);
 
 test('the app never answers itself when an item holds its own answer', async () => {
   await openList([['Oil check'], ['Second thing']]);
@@ -159,7 +224,7 @@ test('a check by hand moves voice on, and a late answer does not check the next 
   await readItem();
   await hear('check', false);
   await fireEvent.press(item('First thing'));
-  await wait(400);
+  await wait(300);
   await hear('check');
   expect(item('Second thing')).not.toBeChecked();
   await emit('end');
