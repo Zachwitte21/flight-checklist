@@ -15,5 +15,6 @@ test('a damaged database is reported to the pilot and left as it was', async () 
   await renderRouter({ index: ListsScreen });
 
   expect(screen.getByText(/could not be opened/)).toBeTruthy();
+  expect(screen.queryByText(/^No lists yet/)).toBeNull();
   expect(readTestFile('checklists.db')).toBe(damaged);
 });

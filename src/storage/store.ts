@@ -79,8 +79,6 @@ export const createChecklist = (name: string, items: { text: string; answer: str
     insertChecklist(open, {
       name,
       icon: 'list-checks',
-      sample: false,
-      bundledId: null,
-      items: items.map(({ text, answer }) => ({ text, answer, response: null, bundledId: null })),
+      items: items.map(({ text, answer }) => ({ text, answer, response: null })),
     }),
   );

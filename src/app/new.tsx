@@ -7,6 +7,7 @@ import { StorageNotice } from '@/components/notice';
 import { PillButton } from '@/components/pill-button';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
+import { SlideDown } from '@/components/slide-down';
 import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import { createChecklist } from '@/storage/store';
@@ -129,7 +130,7 @@ export default function NewListScreen() {
                   onSubmitEditing={(event) => goToNext(index, event)}
                   style={[field, styles.item]}
                 />
-                {text.trim() !== '' && (
+                <SlideDown open={text.trim() !== ''}>
                   <View style={styles.answer}>
                     <Text style={[styles.say, { color: soft }]}>Say</Text>
                     <TextInput
@@ -144,7 +145,7 @@ export default function NewListScreen() {
                       style={[styles.answerField, { color: ink, borderColor: line }]}
                     />
                   </View>
-                )}
+                </SlideDown>
               </View>
               {index < drafts.length - 1 && (
                 <RoundButton

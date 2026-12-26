@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ListRow } from '@/components/list-row';
 import { StorageNotice } from '@/components/notice';
-import { PillButton } from '@/components/pill-button';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
 import { REFERENCE_NOTICE } from '@/constants/legal';
@@ -15,7 +14,7 @@ export default function ListsScreen() {
   const { ink } = useSky();
   const titleCap = useHeadingCap('Lists', 40, 72);
   const router = useRouter();
-  const { checklists } = useChecklists();
+  const { checklists, problem } = useChecklists();
 
   return (
     <Screen
@@ -29,6 +28,9 @@ export default function ListsScreen() {
       }
     >
       <StorageNotice />
+      {checklists.length === 0 && problem !== 'unreadable' && (
+        <Text style={[styles.empty, { color: ink }]}>No lists yet. Tap + to make your first one.</Text>
+      )}
       {checklists.map((checklist, index) => (
         <ListRow
           key={checklist.id}
@@ -37,7 +39,6 @@ export default function ListsScreen() {
           onPress={() => router.push({ pathname: '/checklist/[id]', params: { id: checklist.id } })}
         />
       ))}
-      <PillButton label="Sound test" onPress={() => router.push('/sound-test')} />
       <Text style={[styles.notice, { color: ink }]}>{REFERENCE_NOTICE}</Text>
     </Screen>
   );
@@ -46,5 +47,6 @@ export default function ListsScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   title: { flexShrink: 1, fontSize: 40, fontWeight: '700', letterSpacing: -1 },
+  empty: { fontSize: 22, lineHeight: 30, paddingHorizontal: 26, paddingVertical: 24 },
   notice: { fontSize: 18, lineHeight: 25, paddingHorizontal: 26, paddingTop: 10 },
 });

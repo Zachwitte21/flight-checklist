@@ -11,13 +11,12 @@ import type { Mic } from '@/voice/mic';
 
 export type Problem = 'permission' | 'offline' | 'audio' | 'interrupted' | 'failed' | 'unsaved';
 export type Phase = 'off' | 'opening' | 'talking' | 'listening' | 'closing';
-export type Prompt = { id: string; speak: string | null; answers: string[] };
-export type Heard = { heard: string; confidence: number | null; replyMs: number | null };
+export type Prompt = { id: string; speak: string; answers: string[] };
 export type Script = {
   // The item to read now, or null when nothing is left.
   current: () => Prompt | null;
   // Acts on what was heard. False means it could not be saved, which stops voice.
-  answered: (answer: Answer, prompt: Prompt, heard: Heard) => boolean;
+  answered: (answer: Exclude<Answer, 'ignored'>, prompt: Prompt) => boolean;
   farewell?: string;
 };
 type State = { phase: Phase; prompt: Prompt | null; heard: string; problem: Problem | null };
@@ -52,7 +51,6 @@ let failures = 0;
 let micOpen = false;
 let talked = false;
 let saying = false;
-let audioStartedAt: number | null = null;
 // Words of the unfinished sentence, and how many of them were already dealt with.
 let words: string[] = [];
 let used = 0;
@@ -145,14 +143,14 @@ function step() {
     return;
   }
   turn++;
-  talked = prompt.speak === null;
+  talked = false;
   set({ phase: 'opening', prompt, heard: '' });
   // An early mic lets an instant answer through. It stays shut when the app would say the answer itself.
-  if (prompt.speak !== null && soundsLikeAnswer(prompt.speak, prompt.answers)) {
+  if (soundsLikeAnswer(prompt.speak, prompt.answers)) {
     ownWords = new Set();
     return talk(prompt.speak);
   }
-  ownWords = new Set(toWords(prompt.speak ?? ''));
+  ownWords = new Set(toWords(prompt.speak));
   openMic();
 }
 
@@ -191,7 +189,6 @@ function talk(speak: string) {
 }
 
 function openMic() {
-  audioStartedAt = null;
   set({ phase: 'opening' });
   Recognizer.start({
     lang: 'en-US',
@@ -241,7 +238,6 @@ function onResult({ isFinal, results }: ExpoSpeechRecognitionResultEvent) {
 
   // The tail of the app's own voice can still arrive after it has stopped.
   const heard = withoutOwnWords(words.slice(used), ownWords, state.prompt?.answers ?? []).join(' ');
-  const spokenUntil = best.segments[best.segments.length - 1]?.endTimeMillis;
   // iOS gives unfinished words a confidence of 0, which means unknown.
   const confidence = best.confidence > 0 ? best.confidence : null;
   const finish = () => {
@@ -250,9 +246,7 @@ function onResult({ isFinal, results }: ExpoSpeechRecognitionResultEvent) {
     ownWords = new Set();
     used = isFinal ? 0 : total;
     if (isFinal) words = [];
-    if (!heard) return;
-    const replyMs = audioStartedAt && spokenUntil ? Math.round(Date.now() - audioStartedAt - spokenUntil) : -1;
-    decide({ heard, confidence, replyMs: replyMs >= 0 ? replyMs : null });
+    if (heard) decide(heard, confidence);
   };
 
   if (isFinal) return finish();
@@ -262,15 +256,14 @@ function onResult({ isFinal, results }: ExpoSpeechRecognitionResultEvent) {
   later(isExactAnswer(heard, state.prompt?.answers ?? []) ? EXACT_SETTLE_MS : SETTLE_MS, finish);
 }
 
-function decide(result: Heard) {
+function decide(heard: string, confidence: number | null) {
   const { prompt } = state;
   if (!prompt || !script) return;
-  const answer = readAnswer(result.heard, result.confidence, prompt.answers);
-  set({ heard: result.heard });
+  const answer = readAnswer(heard, confidence, prompt.answers);
+  set({ heard });
   // The item can have been checked by hand a moment ago, and this answer was not for the next one.
   if (script.current()?.id !== prompt.id) return refreshVoice();
-  if (answer !== 'ignored') closeMicAfter(() => script?.answered(answer, prompt, result) ?? false);
-  else script.answered(answer, prompt, result);
+  if (answer !== 'ignored') closeMicAfter(() => script?.answered(answer, prompt) ?? false);
 }
 
 function closeMicAfter(act: () => boolean) {
@@ -299,9 +292,6 @@ function onEnd() {
 }
 
 Recognizer.addListener('start', onStart);
-Recognizer.addListener('audiostart', ({ timestamp }) => {
-  audioStartedAt = timestamp;
-});
 Recognizer.addListener('result', onResult);
 Recognizer.addListener('error', ({ error }) => onError(error));
 Recognizer.addListener('end', onEnd);
