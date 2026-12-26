@@ -3,47 +3,53 @@ import {
   insertChecklist,
   openChecklistDatabase,
   readChecklists,
+  readSetting,
   writeItemStatus,
+  writeSetting,
 } from '@/storage/database';
-import { BUNDLED } from '@/data/bundled';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-test('a first launch holds the bundled lists, emergency first, with nothing checked', () => {
-  const lists = readChecklists(openChecklistDatabase());
+const add = (db: ReturnType<typeof openChecklistDatabase>, name: string) =>
+  insertChecklist(db, { name, icon: 'list-checks', items: ['One', 'Two', 'Three'].map((text) => ({ text, response: null, answer: null })) });
 
-  expect(lists.map(({ name }) => name)).toEqual(['Emergency', 'Takeoff', 'Landing', 'Pre-Flight']);
-  expect(lists[0].items.map(({ text }) => text)).toEqual(['Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5']);
-  expect(lists.flatMap(({ items }) => items).every(({ status }) => status === 'todo')).toBe(true);
-});
+afterEach(() => openChecklistDatabase().runSync('DELETE FROM checklists'));
+
+test('a first launch holds no lists', () => expect(readChecklists(openChecklistDatabase())).toEqual([]));
 
 test('every list and item gets its own random id', () => {
-  const lists = readChecklists(openChecklistDatabase());
-  const ids = lists.flatMap(({ id, items }) => [id, ...items.map((item) => item.id)]);
+  const db = openChecklistDatabase();
+  add(db, 'First');
+  add(db, 'Second');
+  const ids = readChecklists(db).flatMap(({ id, items }) => [id, ...items.map((item) => item.id)]);
 
+  expect(ids).toHaveLength(8);
   expect(new Set(ids).size).toBe(ids.length);
   for (const id of ids) expect(id).toMatch(UUID_V4);
 });
 
 test('checked items and ids survive the app being killed and reopened', () => {
   const before = openChecklistDatabase();
-  const takeoff = readChecklists(before)[1];
-  writeItemStatus(before, takeoff.items[1].id, 'done');
+  add(before, 'Mine');
+  const [mine] = readChecklists(before);
+  writeItemStatus(before, mine.items[1].id, 'done');
 
-  const reopened = readChecklists(openChecklistDatabase());
+  const [reopened, ...others] = readChecklists(openChecklistDatabase());
 
-  expect(reopened).toHaveLength(4);
-  expect(reopened[1].id).toBe(takeoff.id);
-  expect(reopened[1].items.map(({ status }) => status)).toEqual(['todo', 'done', 'todo', 'todo', 'todo']);
+  expect(others).toEqual([]);
+  expect(reopened.id).toBe(mine.id);
+  expect(reopened.items.map(({ status }) => status)).toEqual(['todo', 'done', 'todo']);
 });
 
 test('starting over clears one list and leaves the others', () => {
   const db = openChecklistDatabase();
-  const [emergency, takeoff] = readChecklists(db);
-  writeItemStatus(db, emergency.items[0].id, 'done');
-  writeItemStatus(db, takeoff.items[0].id, 'done');
+  add(db, 'First');
+  add(db, 'Second');
+  const [first, second] = readChecklists(db);
+  writeItemStatus(db, first.items[0].id, 'done');
+  writeItemStatus(db, second.items[0].id, 'done');
 
-  clearItemStatuses(db, takeoff.id);
+  clearItemStatuses(db, second.id);
 
   const after = readChecklists(db);
   expect(after[0].items[0].status).toBe('done');
@@ -52,31 +58,41 @@ test('starting over clears one list and leaves the others', () => {
 
 test('deleting a list deletes its items', () => {
   const db = openChecklistDatabase();
-  insertChecklist(db, {
-    name: 'Mine',
-    icon: 'list-checks',
-    sample: false,
-    bundledId: null,
-    items: [{ text: 'One', response: null, bundledId: null }],
-  });
-  const mine = readChecklists(db).at(-1)!;
-  expect(mine.name).toBe('Mine');
+  add(db, 'Mine');
 
-  db.runSync('DELETE FROM checklists WHERE id = ?', mine.id);
+  db.runSync('DELETE FROM checklists');
 
-  expect(db.getAllSync('SELECT id FROM checklist_items WHERE checklist_id = ?', mine.id)).toEqual([]);
+  expect(db.getAllSync('SELECT id FROM checklist_items')).toEqual([]);
 });
 
 test('a database from a newer app version is refused, not rewritten', () => {
   const db = openChecklistDatabase();
+  add(db, 'Mine');
   db.execSync('PRAGMA user_version = 99');
 
   expect(() => openChecklistDatabase()).toThrow('newer than this app');
-  expect(readChecklists(db).length).toBeGreaterThan(0);
-  db.execSync('PRAGMA user_version = 1');
+  expect(readChecklists(db)).toHaveLength(1);
+  db.execSync('PRAGMA user_version = 3');
 });
 
-// The tables have no section column yet, so a second section would lose its heading.
-test('each bundled checklist has one section', () => {
-  for (const { checklist } of BUNDLED) expect(checklist.sections).toHaveLength(1);
+const OLDER = {
+  1: 'ALTER TABLE checklist_items DROP COLUMN answer; DROP TABLE settings; PRAGMA user_version = 1',
+  2: 'PRAGMA user_version = 2',
+} as const;
+
+test.each([1, 2] as const)('a version %i database loses only the sample lists and keeps the pilot\'s own, with ids and progress', (version) => {
+  const db = openChecklistDatabase();
+  for (const name of ['Emergency', 'Mine', 'Takeoff', 'Mine too']) add(db, name);
+  db.runSync("UPDATE checklists SET is_sample = 1, bundled_id = name WHERE name IN ('Emergency', 'Takeoff')");
+  writeItemStatus(db, readChecklists(db)[1].items[2].id, 'done');
+  const own = readChecklists(db).filter(({ name }) => name.startsWith('Mine'));
+  db.execSync(OLDER[version]);
+
+  const upgraded = openChecklistDatabase();
+
+  expect(readChecklists(upgraded)).toEqual(own);
+  expect(upgraded.getAllSync('SELECT id FROM checklist_items')).toHaveLength(6);
+  writeSetting(upgraded, 'mic', 'device');
+  writeSetting(upgraded, 'mic', 'split');
+  expect(readSetting(openChecklistDatabase(), 'mic')).toBe('split');
 });

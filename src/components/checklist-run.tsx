@@ -1,5 +1,5 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 
@@ -11,11 +11,15 @@ import { PillButton } from '@/components/pill-button';
 import { ProgressBar } from '@/components/progress-bar';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
+import { VoiceBar } from '@/components/voice-bar';
+import { VoiceProblem } from '@/components/voice-problem';
 import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import type { Checklist, ChecklistItem } from '@/storage/database';
 import { setItemStatus, startOver } from '@/storage/store';
 import { tapFeedback } from '@/utils/haptics';
+import { checklistScript } from '@/voice/checklist-script';
+import { refreshVoice, useVoice } from '@/voice/voice';
 
 type Props = { checklist: Checklist; onBack: () => void };
 
@@ -31,6 +35,18 @@ export function ChecklistRun({ checklist, onBack }: Props) {
   const complete = checked === items.length;
   const next = items.find((item) => item.status === 'todo');
   const resumeAt = useRef(checked > 0 ? next?.id : undefined);
+
+  const voiceOn = useVoice().phase !== 'off';
+  const nextId = next?.id;
+  const nextFrame = next && frames[next.id];
+  const nextTop = nextFrame && Math.max(0, nextFrame.y - nextFrame.height);
+
+  // A check, uncheck or start over by hand moves voice to the item that is now next.
+  useEffect(refreshVoice, [nextId]);
+
+  useEffect(() => {
+    if (voiceOn && nextTop !== undefined) scroll.current?.scrollTo({ y: nextTop, animated: true });
+  }, [voiceOn, nextTop]);
 
   const place = (id: string, { nativeEvent }: LayoutChangeEvent) => {
     const { y, height } = nativeEvent.layout;
@@ -71,6 +87,8 @@ export function ChecklistRun({ checklist, onBack }: Props) {
             </View>
           </View>
           <ProgressBar progress={checked / items.length} />
+          <VoiceProblem />
+          {(!complete || voiceOn) && <VoiceBar script={() => checklistScript(checklist.id)} />}
         </>
       }
     >

@@ -14,7 +14,7 @@ export default function ListsScreen() {
   const { ink } = useSky();
   const titleCap = useHeadingCap('Lists', 40, 72);
   const router = useRouter();
-  const { checklists } = useChecklists();
+  const { checklists, problem } = useChecklists();
 
   return (
     <Screen
@@ -28,6 +28,9 @@ export default function ListsScreen() {
       }
     >
       <StorageNotice />
+      {checklists.length === 0 && problem !== 'unreadable' && (
+        <Text style={[styles.empty, { color: ink }]}>No lists yet. Tap + to make your first one.</Text>
+      )}
       {checklists.map((checklist, index) => (
         <ListRow
           key={checklist.id}
@@ -44,5 +47,6 @@ export default function ListsScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   title: { flexShrink: 1, fontSize: 40, fontWeight: '700', letterSpacing: -1 },
+  empty: { fontSize: 22, lineHeight: 30, paddingHorizontal: 26, paddingVertical: 24 },
   notice: { fontSize: 18, lineHeight: 25, paddingHorizontal: 26, paddingTop: 10 },
 });

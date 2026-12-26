@@ -11,18 +11,17 @@ import type { Checklist } from '@/storage/database';
 type Props = { checklist: Checklist; index: number; onPress: () => void };
 
 export function ListRow({ checklist, index, onPress }: Props) {
-  const { ink, soft, surface, line, done, alert } = useSky();
+  const { ink, soft, surface, line, done } = useSky();
   const { width, fontScale } = useWindowDimensions();
   // Large text needs the room more than the picture does.
   const roomy = width / fontScale >= 320;
   const enter = useGlide(1, { from: 0, duration: 260 + Math.min(index, 5) * 60 });
 
-  const { name, icon, sample, items } = checklist;
+  const { name, icon, items } = checklist;
   const nameCap = useHeadingCap(name, 24, roomy ? 146 : 102);
   const checked = items.filter((item) => item.status === 'done').length;
   const complete = checked === items.length;
-  const progress = complete ? 'Complete' : checked > 0 ? `${checked} of ${items.length}` : null;
-  const detail = [sample ? 'Sample' : null, progress].filter(Boolean).join(' · ');
+  const detail = complete ? 'Complete' : checked > 0 ? `${checked} of ${items.length}` : null;
 
   return (
     <Animated.View
@@ -37,10 +36,10 @@ export function ListRow({ checklist, index, onPress }: Props) {
         onPress={onPress}
         style={[styles.row, { backgroundColor: surface, borderColor: line }]}
       >
-        {roomy && <Icon name={icon} color={icon === 'siren' ? alert : ink} size={30} />}
+        {roomy && <Icon name={icon} color={ink} size={30} />}
         <View style={styles.words}>
           <Text maxFontSizeMultiplier={nameCap} style={[styles.name, { color: ink }]}>{name}</Text>
-          {detail !== '' && <Text style={[styles.detail, { color: soft }]}>{detail}</Text>}
+          {detail && <Text style={[styles.detail, { color: soft }]}>{detail}</Text>}
         </View>
         <ProgressRing progress={checked / items.length} color={done} track={line}>
           <View style={!complete && styles.play}>

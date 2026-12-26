@@ -5,27 +5,31 @@ import { Alert, TextInput } from 'react-native';
 import RootLayout from '@/app/_layout';
 import ChecklistScreen from '@/app/checklist/[id]';
 import ListsScreen from '@/app/index';
+import MicScreen from '@/app/mic';
 import NewListScreen from '@/app/new';
 import { REFERENCE_NOTICE } from '@/constants/legal';
 import * as database from '@/storage/database';
+import { createChecklist } from '@/storage/store';
 
-const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
+const ROUTES = { _layout: RootLayout, index: ListsScreen, mic: MicScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
 
 const open = (initialUrl = '/') => renderRouter(ROUTES, { initialUrl });
 const press = (name: string | RegExp, role = 'button') => fireEvent.press(screen.getByRole(role, { name }));
-const item = (n: number) => screen.getByRole('checkbox', { name: `Item ${n}, SAMPLE` });
+const item = (n: number) => screen.getByRole('checkbox', { name: `Item ${n}` });
+
+const save = (name: string) => createChecklist(name, [1, 2, 3, 4, 5].map((n) => ({ text: `Item ${n}`, answer: null })));
 
 afterEach(() => jest.restoreAllMocks());
 
-test('the lists screen shows the lists, marked as samples, and the reference-only notice', async () => {
+test('a first launch has no lists, says how to make one, and shows the reference-only notice', async () => {
   await open();
 
-  for (const name of ['Emergency', 'Takeoff', 'Landing', 'Pre-Flight'])
-    expect(screen.getByRole('button', { name: `${name}, Sample` })).toBeTruthy();
+  expect(screen.getByText(/^No lists yet/)).toBeTruthy();
   expect(screen.getByText(REFERENCE_NOTICE)).toBeTruthy();
 });
 
 test('a tap checks one item, a bounced second tap changes nothing, a later tap unchecks', async () => {
+  save('Takeoff');
   await open();
   await press(/^Takeoff/);
   expect(item(1)).not.toBeChecked();
@@ -42,6 +46,7 @@ test('a tap checks one item, a bounced second tap changes nothing, a later tap u
 });
 
 test('an item that could not be saved does not look checked', async () => {
+  save('Landing');
   await open();
   await press(/^Landing/);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -57,6 +62,7 @@ test('an item that could not be saved does not look checked', async () => {
 
 test('starting over asks first while the list is unfinished, then clears it', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  save('Pre-Flight');
   await open();
   await press(/^Pre-Flight/);
   await fireEvent.press(item(1));
@@ -69,6 +75,7 @@ test('starting over asks first while the list is unfinished, then clears it', as
 });
 
 test('a finished list says so', async () => {
+  save('Emergency');
   await open();
   await press(/^Emergency/);
   for (const n of [1, 2, 3, 4, 5]) await fireEvent.press(item(n));
@@ -90,6 +97,19 @@ test('a new list is saved and shown last', async () => {
   await press('Fuel stop');
   expect(screen.getByRole('checkbox', { name: 'First thing' })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: 'Second thing' })).toBeTruthy();
+});
+
+test('the answer box of an item stays hidden until something is typed in it', async () => {
+  await open();
+  await press('New list');
+  expect(screen.queryByLabelText('Answer for item 1')).toBeNull();
+
+  await fireEvent.changeText(screen.getByLabelText('Item 1'), 'F');
+  expect(screen.getByLabelText('Answer for item 1')).toBeTruthy();
+  expect(screen.queryByLabelText('Answer for item 2')).toBeNull();
+
+  await fireEvent.changeText(screen.getByLabelText('Item 1'), '');
+  expect(screen.queryByLabelText('Answer for item 1')).toBeNull();
 });
 
 test('Return moves to the next item even when it arrives before that row is drawn', async () => {

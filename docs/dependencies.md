@@ -10,6 +10,8 @@ Every `dependencies` entry in `package.json` has a row here (`.github/scripts/ch
 | `expo-keep-awake` | Keep the screen on during a checklist | None |
 | `expo-linking` | Required by Expo Router | None |
 | `expo-router` | File-based navigation | None |
+| `expo-speech` | Reads checklist items aloud when voice is on | None |
+| `expo-speech-recognition` | Hears the spoken answer when voice is on | None as used: `requiresOnDeviceRecognition` is always on. iOS and Android download the speech files themselves, once |
 | `expo-splash-screen` | Sky on the native loading screen | None |
 | `expo-sqlite` | Lists, items and progress on the device | None |
 | `expo-status-bar` | Status bar style | None |

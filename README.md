@@ -12,6 +12,14 @@ npm ci
 npm start
 ```
 
+## Voice
+
+Voice needs a real device; the simulator often cannot run Apple's speech models. A Release build runs without the Mac, so it works in airplane mode.
+
+```bash
+npx expo run:ios --device --configuration Release
+```
+
 ## Check
 
 ```bash

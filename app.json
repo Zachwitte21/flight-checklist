@@ -10,6 +10,9 @@
     "ios": {
       "bundleIdentifier": "com.zacharywitte.flight-checklist.beta",
       "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Project Bo does not use your photos."
+      },
       "icon": {
         "light": "./assets/icon.png",
         "dark": "./assets/icon-dark.png"
@@ -26,6 +29,13 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Project Bo listens for your spoken answers. Audio stays on this device and is not saved.",
+          "speechRecognitionPermission": "Project Bo turns your spoken answers into checks on this device."
+        }
+      ],
       [
         "expo-splash-screen",
         {
