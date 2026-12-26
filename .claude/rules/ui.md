@@ -16,3 +16,4 @@ A pilot reads this in turbulence, in glare or at night, one-handed, with attenti
 - Phone and tablet, portrait and landscape.
 - The native loading screen (`expo-splash-screen` in `app.json`) uses the same sky as the app. Changing it needs a native rebuild. Android 12+ allows only a flat color and an icon there.
 - White text on `sky-dark.jpg` is 7:1 at worst, and black on `sky.jpg` is 9.8:1. Re-check after changing either picture.
+- iOS 26 adds its own blur at the edges of a `ScrollView`, and puts it in the wrong place when a parent is scaled. Keep scroll views out of scaled views.
