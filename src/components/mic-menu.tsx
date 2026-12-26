@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Dimensions, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { VOICE_TEXT_CAP } from '@/constants/layout';
 import { useSky } from '@/hooks/use-sky';
 import { MIC_IDS, MICS } from '@/voice/mic';
 import type { Mic } from '@/voice/mic';
@@ -52,28 +53,22 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
           },
         ]}
       >
-        <View style={[styles.menu, { backgroundColor: menu, borderColor: line }]}>
-          <ScrollView
-            accessibilityRole="radiogroup"
-            bounces={false}
-            style={styles.window}
-            contentContainerStyle={styles.rows}
-          >
-            {MIC_IDS.map((id) => (
-              <Pressable
-                key={id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: id === mic }}
-                accessibilityLabel={MICS[id].label}
-                onPress={() => onPick(id)}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: line }]}
-              >
-                <Icon name={MICS[id].icon} color={ink} size={22} />
-                <Text style={[styles.label, { color: ink }]}>{MICS[id].label}</Text>
-                <View style={styles.mark}>{id === mic && <Icon name="check" color={done} size={22} />}</View>
-              </Pressable>
-            ))}
-          </ScrollView>
+        {/* Not a ScrollView: iOS 26 blurs the edges of one that opens while scaled. */}
+        <View accessibilityRole="radiogroup" style={[styles.menu, { backgroundColor: menu, borderColor: line }]}>
+          {MIC_IDS.map((id) => (
+            <Pressable
+              key={id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: id === mic }}
+              accessibilityLabel={MICS[id].label}
+              onPress={() => onPick(id)}
+              style={({ pressed }) => [styles.row, pressed && { backgroundColor: line }]}
+            >
+              <Icon name={MICS[id].icon} color={ink} size={22} />
+              <Text maxFontSizeMultiplier={VOICE_TEXT_CAP} style={[styles.label, { color: ink }]}>{MICS[id].label}</Text>
+              <View style={styles.mark}>{id === mic && <Icon name="check" color={done} size={22} />}</View>
+            </Pressable>
+          ))}
         </View>
       </Animated.View>
     </Modal>
@@ -83,13 +78,11 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
 const styles = StyleSheet.create({
   place: { position: 'absolute', justifyContent: 'flex-end' },
   menu: {
-    maxHeight: '100%',
+    padding: 6,
     borderRadius: 24,
     borderWidth: 1,
     boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
   },
-  window: { borderRadius: 23 },
-  rows: { padding: 6 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   label: { flex: 1, fontSize: 18, fontWeight: '600' },
   mark: { width: 22 },
