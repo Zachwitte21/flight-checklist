@@ -72,15 +72,15 @@ export function ChecklistRun({ checklist, onBack }: Props) {
           <View style={styles.header}>
             <RoundButton icon="arrow-left" label="Back to lists" onPress={onBack} />
             <View style={styles.words}>
-              <Text
+              {/* The label is on a View because iOS keeps a Text's old label until its words change. */}
+              <View
+                accessible
                 accessibilityRole="header"
                 accessibilityLabel={complete ? `${name}, Complete` : name}
                 accessibilityLiveRegion="polite"
-                maxFontSizeMultiplier={titleCap}
-                style={[styles.title, { color: ink }]}
               >
-                {name}
-              </Text>
+                <Text maxFontSizeMultiplier={titleCap} style={[styles.title, { color: ink }]}>{name}</Text>
+              </View>
               {!complete && (
                 <Text accessibilityLiveRegion="polite" style={[styles.count, { color: soft }]}>
                   {`${checked} of ${items.length}`}
