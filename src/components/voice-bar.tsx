@@ -23,7 +23,9 @@ export function VoiceBar({ script }: Props) {
   if (phase === 'off') {
     return (
       <View style={styles.row}>
-        <PillButton icon="mic" label="Start voice" onPress={() => startVoice(script(), mic)} />
+        <View style={styles.start}>
+          <PillButton icon="mic" label="Start voice" onPress={() => startVoice(script(), mic)} />
+        </View>
         <MicPicker mic={mic} onPick={saveMic} />
       </View>
     );
@@ -42,7 +44,8 @@ export function VoiceBar({ script }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  start: { flex: 1 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 34, borderWidth: 1, paddingLeft: 22, paddingRight: 12, paddingVertical: 12 },
   words: { flex: 1, gap: 2 },
   phase: { fontSize: 24, fontWeight: '700' },

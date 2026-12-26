@@ -30,7 +30,7 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
   const top = insets.top + EDGE;
   const left = insets.left + EDGE;
   const width = Math.min(WIDTH, window.width - left - insets.right - EDGE);
-  const x = Math.max(left, Math.min(anchor.x, window.width - insets.right - EDGE - width));
+  const x = Math.max(left, anchor.x + anchor.width - width);
 
   return (
     <Modal

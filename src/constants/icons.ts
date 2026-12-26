@@ -3,7 +3,6 @@ import type { ImageSourcePropType } from 'react-native';
 export const ICONS = {
   'arrow-left': require('../../assets/icons/arrow-left.png'),
   check: require('../../assets/icons/check.png'),
-  'chevron-down': require('../../assets/icons/chevron-down.png'),
   'circle-alert': require('../../assets/icons/circle-alert.png'),
   headphones: require('../../assets/icons/headphones.png'),
   'list-checks': require('../../assets/icons/list-checks.png'),
