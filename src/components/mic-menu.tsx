@@ -1,25 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { useGlide } from '@/hooks/use-glide';
 import { useSky } from '@/hooks/use-sky';
 import { MIC_IDS, MICS } from '@/voice/mic';
 import type { Mic } from '@/voice/mic';
 
 export type Anchor = { x: number; y: number; width: number; height: number };
-type Props = { anchor: Anchor; mic: Mic; onPick: (mic: Mic) => void; onClose: () => void };
+type Props = { anchor: Anchor; shown: Animated.Value; mic: Mic; onPick: (mic: Mic) => void; onClose: () => void };
 
 const EDGE = 12;
 const GAP = 8;
 const WIDTH = 360;
+const BORDER = 1;
 
-export function MicMenu({ anchor, mic, onPick, onClose }: Props) {
+export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
   const { ink, line, menu, done } = useSky();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const shown = useGlide(1, { from: 0, duration: 160 });
+  const [height, setHeight] = useState(0);
 
   // The button moves when the screen turns, and the menu would be left behind.
   useEffect(() => {
@@ -47,16 +47,20 @@ export function MicMenu({ anchor, mic, onPick, onClose }: Props) {
         <Animated.View
           style={[
             styles.menu,
-            { backgroundColor: menu, borderColor: line, opacity: shown },
+            { backgroundColor: menu, borderColor: line },
             {
-              transform: [
-                { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
-                { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
-              ],
+              opacity: shown.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+              height: shown.interpolate({ inputRange: [0, 1], outputRange: [0, height] }),
             },
           ]}
         >
-          <ScrollView accessibilityRole="radiogroup" bounces={false} contentContainerStyle={styles.rows}>
+          <ScrollView
+            accessibilityRole="radiogroup"
+            bounces={false}
+            onContentSizeChange={(_, content) => setHeight(content + 2 * BORDER)}
+            style={styles.window}
+            contentContainerStyle={styles.rows}
+          >
             {MIC_IDS.map((id) => (
               <Pressable
                 key={id}
@@ -84,10 +88,10 @@ const styles = StyleSheet.create({
   menu: {
     maxHeight: '100%',
     borderRadius: 24,
-    borderWidth: 1,
-    transformOrigin: 'top left',
+    borderWidth: BORDER,
     boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
   },
+  window: { borderRadius: 23 },
   rows: { padding: 6 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   label: { flex: 1, fontSize: 18, fontWeight: '600' },

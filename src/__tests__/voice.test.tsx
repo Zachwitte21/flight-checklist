@@ -205,10 +205,12 @@ test('the mic drops down over the checklist, and a pick is kept and used', async
   await press('Mic: Headset. Change');
   expect(screen.getByRole('radio', { name: 'Headset' })).toBeChecked();
   await press('Close mic menu');
+  await wait(300);
   expect(screen.queryByRole('radio')).toBeNull();
 
   await press('Mic: Headset. Change');
   await fireEvent.press(screen.getByRole('radio', { name: 'This device' }));
+  await wait(300);
   expect(screen.queryByRole('radio')).toBeNull();
   await press('Back to lists');
   await press(name);

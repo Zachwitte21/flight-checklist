@@ -1,9 +1,9 @@
 import type { SetCategoryOptions } from 'expo-speech-recognition';
 
 export const MICS = {
-  headset: { icon: 'headphones', label: 'Headset' },
-  split: { icon: 'mic', label: 'Headset sound, device mic' },
-  device: { icon: 'smartphone', label: 'This device' },
+  headset: { icon: 'headphones', label: 'Headset', short: 'Headset' },
+  split: { icon: 'mic', label: 'Headset sound, device mic', short: 'Split' },
+  device: { icon: 'smartphone', label: 'This device', short: 'Device' },
 } as const;
 
 export type Mic = keyof typeof MICS;
