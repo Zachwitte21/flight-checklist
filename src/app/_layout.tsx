@@ -16,6 +16,7 @@ export default function RootLayout() {
       }}
     >
       <Stack.Screen name="new" options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="edit/[id]" options={{ animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }

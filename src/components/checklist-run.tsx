@@ -21,16 +21,16 @@ import { tapFeedback } from '@/utils/haptics';
 import { checklistScript } from '@/voice/checklist-script';
 import { refreshVoice, useVoice } from '@/voice/voice';
 
-type Props = { checklist: Checklist; onBack: () => void };
+type Props = { checklist: Checklist; onBack: () => void; onEdit: () => void };
 
-export function ChecklistRun({ checklist, onBack }: Props) {
+export function ChecklistRun({ checklist, onBack, onEdit }: Props) {
   useKeepAwake();
   const { ink, soft, surface, line } = useSky();
   const [frames, setFrames] = useState<Record<string, RowFrame>>({});
   const scroll = useRef<ScrollViewInstance>(null);
 
   const { items, name } = checklist;
-  const titleCap = useHeadingCap(name, 32, 72);
+  const titleCap = useHeadingCap(name, 32, 144);
   const checked = items.filter((item) => item.status === 'done').length;
   const complete = checked === items.length;
   const next = items.find((item) => item.status === 'todo');
@@ -87,6 +87,7 @@ export function ChecklistRun({ checklist, onBack }: Props) {
                 </Text>
               )}
             </View>
+            <RoundButton icon="pencil" label="Edit list" onPress={onEdit} />
           </View>
           <ProgressBar progress={checked / items.length} />
         </>

@@ -12,6 +12,8 @@ type NewChecklist = {
   icon: IconName;
   items: { text: string; response: string | null; answer: string | null }[];
 };
+// An item with an id is already saved and keeps its row; one without is new.
+export type ItemEdit = { id: string | null; text: string; answer: string | null };
 type ChecklistRow = { id: string; name: string; icon: IconName };
 type ItemRow = ChecklistItem & { checklist_id: string };
 
@@ -99,6 +101,26 @@ export function insertChecklist(db: SQLiteDatabase, checklist: NewChecklist) {
   db.withTransactionSync(() => insertRows(db, checklist));
 }
 
+// Checks belong to the old wording, so an edit ends that run: both change together or not at all.
+export function rewriteChecklist(db: SQLiteDatabase, checklistId: string, name: string, items: ItemEdit[]) {
+  db.withTransactionSync(() => {
+    const now = Date.now();
+    db.runSync('UPDATE checklists SET name = ?, updated_at = ? WHERE id = ?', name, now, checklistId);
+    const kept = new Set(items.map(({ id }) => id));
+    db.getAllSync<{ id: string }>('SELECT id FROM checklist_items WHERE checklist_id = ?', checklistId)
+      .filter(({ id }) => !kept.has(id))
+      .forEach(({ id }) => db.runSync('DELETE FROM checklist_items WHERE id = ?', id));
+    items.forEach(({ id, text, answer }, position) => {
+      if (id === null) return insertItem(db, checklistId, position, { text, answer, response: null }, now);
+      db.runSync(
+        `UPDATE checklist_items SET position = ?, text = ?, answer = ?, status = 'todo', updated_at = ?
+         WHERE id = ? AND checklist_id = ?`,
+        [position, text, answer, now, id, checklistId],
+      );
+    });
+  });
+}
+
 export function writeItemStatus(db: SQLiteDatabase, itemId: string, status: ItemStatus) {
   db.runSync('UPDATE checklist_items SET status = ?, updated_at = ? WHERE id = ?', status, Date.now(), itemId);
 }
@@ -125,11 +147,13 @@ function insertRows(db: SQLiteDatabase, { name, icon, items }: NewChecklist) {
      VALUES (?, ?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM checklists), ?, ?)`,
     [checklistId, name, icon, now, now],
   );
-  items.forEach((item, position) =>
-    db.runSync(
-      `INSERT INTO checklist_items (id, checklist_id, position, text, response, answer, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [newId(db), checklistId, position, item.text, item.response, item.answer, now, now],
-    ),
+  items.forEach((item, position) => insertItem(db, checklistId, position, item, now));
+}
+
+function insertItem(db: SQLiteDatabase, checklistId: string, position: number, item: NewChecklist['items'][number], now: number) {
+  db.runSync(
+    `INSERT INTO checklist_items (id, checklist_id, position, text, response, answer, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [newId(db), checklistId, position, item.text, item.response, item.answer, now, now],
   );
 }

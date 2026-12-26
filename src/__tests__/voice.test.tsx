@@ -6,13 +6,14 @@ import { AppState, View } from 'react-native';
 
 import RootLayout from '@/app/_layout';
 import ChecklistScreen from '@/app/checklist/[id]';
+import EditListScreen from '@/app/edit/[id]';
 import ListsScreen from '@/app/index';
 import NewListScreen from '@/app/new';
 import * as database from '@/storage/database';
 import { answersFor, readAnswer, soundsLikeAnswer } from '@/voice/answer';
 import { ROUTES as MIC_ROUTES } from '@/voice/mic';
 
-const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen };
+const ROUTES = { _layout: RootLayout, index: ListsScreen, new: NewListScreen, 'checklist/[id]': ChecklistScreen, 'edit/[id]': EditListScreen };
 
 const native = Recognizer as unknown as { emit: (name: string, event?: unknown) => void };
 const emit = (name: string, event?: unknown) => act(async () => native.emit(name, event));

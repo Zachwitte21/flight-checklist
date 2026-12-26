@@ -4,6 +4,7 @@ import {
   openChecklistDatabase,
   readChecklists,
   readSetting,
+  rewriteChecklist,
   writeItemStatus,
   writeSetting,
 } from '@/storage/database';
@@ -54,6 +55,49 @@ test('starting over clears one list and leaves the others', () => {
   const after = readChecklists(db);
   expect(after[0].items[0].status).toBe('done');
   expect(after[1].items.every(({ status }) => status === 'todo')).toBe(true);
+});
+
+test('an edit renames, rewords, adds, removes and clears checks on one list only, and kept items keep their ids', () => {
+  const db = openChecklistDatabase();
+  add(db, 'First');
+  add(db, 'Second');
+  const [first, second] = readChecklists(db);
+  for (const { items } of [first, second]) writeItemStatus(db, items[2].id, 'done');
+  const untouched = readChecklists(db)[1];
+
+  rewriteChecklist(db, first.id, 'Renamed', [
+    { id: first.items[0].id, text: 'One', answer: 'set' },
+    { id: null, text: 'Between', answer: null },
+    { id: first.items[2].id, text: 'Three, reworded', answer: null },
+  ]);
+
+  const [edited, other] = readChecklists(openChecklistDatabase());
+  expect(edited).toEqual({
+    ...first,
+    name: 'Renamed',
+    items: [
+      { ...first.items[0], answer: 'set' },
+      { id: expect.stringMatching(UUID_V4), text: 'Between', response: null, answer: null, status: 'todo' },
+      { ...first.items[2], text: 'Three, reworded' },
+    ],
+  });
+  expect(other).toEqual(untouched);
+});
+
+test('an edit that fails halfway changes nothing', () => {
+  const db = openChecklistDatabase();
+  add(db, 'Mine');
+  writeItemStatus(db, readChecklists(db)[0].items[0].id, 'done');
+  const before = readChecklists(db);
+
+  expect(() =>
+    rewriteChecklist(db, before[0].id, 'Renamed', [
+      { id: before[0].items[1].id, text: 'Reworded', answer: null },
+      { id: null, text: null as unknown as string, answer: null },
+    ]),
+  ).toThrow();
+
+  expect(readChecklists(db)).toEqual(before);
 });
 
 test('deleting a list deletes its items', () => {

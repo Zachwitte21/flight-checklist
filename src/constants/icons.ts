@@ -7,6 +7,7 @@ export const ICONS = {
   headphones: require('../../assets/icons/headphones.png'),
   'list-checks': require('../../assets/icons/list-checks.png'),
   mic: require('../../assets/icons/mic.png'),
+  pencil: require('../../assets/icons/pencil.png'),
   play: require('../../assets/icons/play.png'),
   plus: require('../../assets/icons/plus.png'),
   'rotate-ccw': require('../../assets/icons/rotate-ccw.png'),
