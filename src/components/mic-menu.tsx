@@ -41,9 +41,7 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
       onRequestClose={onClose}
     >
       <Pressable accessibilityRole="button" accessibilityLabel="Close mic menu" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="box-none" style={[styles.place, { top, bottom: insets.bottom + EDGE, left: x, width }]}>
-        {/* Gives way on a short screen, so the menu slides up to fit. */}
-        <View pointerEvents="none" style={[styles.drop, { height: Math.max(0, anchor.y + anchor.height + GAP - top) }]} />
+      <View pointerEvents="box-none" style={[styles.place, { top, height: Math.max(0, anchor.y - GAP - top), left: x, width }]}>
         <Animated.View
           style={[
             styles.menu,
@@ -83,8 +81,7 @@ export function MicMenu({ anchor, shown, mic, onPick, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  place: { position: 'absolute' },
-  drop: { flexShrink: 1 },
+  place: { position: 'absolute', justifyContent: 'flex-end' },
   menu: {
     maxHeight: '100%',
     borderRadius: 24,

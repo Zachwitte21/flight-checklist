@@ -1,6 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
@@ -13,6 +13,7 @@ import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
 import { VoiceBar } from '@/components/voice-bar';
 import { VoiceProblem } from '@/components/voice-problem';
+import { SHORT_SCREEN } from '@/constants/layout';
 import { useHeadingCap } from '@/hooks/use-heading-cap';
 import { useSky } from '@/hooks/use-sky';
 import type { Checklist, ChecklistItem } from '@/storage/database';
@@ -36,7 +37,10 @@ export function ChecklistRun({ checklist, onBack }: Props) {
   const next = items.find((item) => item.status === 'todo');
   const resumeAt = useRef(checked > 0 ? next?.id : undefined);
 
-  const voiceOn = useVoice().phase !== 'off';
+  const { phase, problem } = useVoice();
+  const voiceOn = phase !== 'off';
+  const showVoice = !complete || voiceOn;
+  const short = useWindowDimensions().height < SHORT_SCREEN;
   const nextId = next?.id;
   const nextFrame = next && frames[next.id];
   const nextTop = nextFrame && Math.max(0, nextFrame.y - nextFrame.height);
@@ -70,6 +74,13 @@ export function ChecklistRun({ checklist, onBack }: Props) {
     ]);
   };
 
+  // Always there, so the list does not jump under a finger at the first check.
+  const startOverButton = (
+    <View style={styles.startOver}>
+      <PillButton icon="rotate-ccw" label="Start over" filled={complete} disabled={checked === 0} onPress={askToStartOver} />
+    </View>
+  );
+
   return (
     <Screen
       scrollRef={scroll}
@@ -85,11 +96,19 @@ export function ChecklistRun({ checklist, onBack }: Props) {
                 {complete ? 'Complete' : `${checked} of ${items.length}`}
               </Text>
             </View>
+            {short && startOverButton}
           </View>
           <ProgressBar progress={checked / items.length} />
-          <VoiceProblem />
-          {(!complete || voiceOn) && <VoiceBar script={() => checklistScript(checklist.id)} />}
+          {!short && startOverButton}
         </>
+      }
+      footer={
+        (showVoice || problem) && (
+          <>
+            <VoiceProblem />
+            {showVoice && <VoiceBar script={() => checklistScript(checklist.id)} />}
+          </>
+        )
       }
     >
       <StorageNotice />
@@ -99,7 +118,6 @@ export function ChecklistRun({ checklist, onBack }: Props) {
           <ItemRow key={item.id} item={item} onToggle={() => toggle(item)} onLayout={(event) => place(item.id, event)} />
         ))}
       </View>
-      {checked > 0 && <PillButton icon="rotate-ccw" label="Start over" filled={complete} onPress={askToStartOver} />}
     </Screen>
   );
 }
@@ -107,6 +125,7 @@ export function ChecklistRun({ checklist, onBack }: Props) {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   words: { flex: 1 },
+  startOver: { alignSelf: 'flex-start' },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: -0.7 },
   count: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   card: { borderRadius: 34, borderWidth: 1, padding: 6 },
