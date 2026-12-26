@@ -1,6 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
@@ -62,13 +62,7 @@ export function ChecklistRun({ checklist, onBack }: Props) {
     if (setItemStatus(item.id, status)) tapFeedback(status === 'done' && checked + 1 === items.length);
   };
 
-  const askToStartOver = () => {
-    if (complete) return startOver(checklist.id);
-    Alert.alert('Start over?', `This clears ${checked} of ${items.length} checked items in ${name}.`, [
-      { text: 'Keep going', style: 'cancel' },
-      { text: 'Start over', style: 'destructive', onPress: () => startOver(checklist.id) },
-    ]);
-  };
+  const restart = () => startOver(checklist.id);
 
   return (
     <Screen
@@ -93,10 +87,10 @@ export function ChecklistRun({ checklist, onBack }: Props) {
         <>
           <VoiceProblem />
           {complete && !voiceOn ? (
-            <PillButton icon="rotate-ccw" label="Start over" filled onPress={askToStartOver} />
+            <PillButton icon="rotate-ccw" label="Start over" filled onPress={restart} />
           ) : (
             <View style={styles.controls}>
-              <RoundButton icon="rotate-ccw" label="Start over" disabled={checked === 0} onPress={askToStartOver} />
+              <RoundButton icon="rotate-ccw" label="Start over" disabled={checked === 0} onPress={restart} />
               <View style={styles.voice}>
                 <VoiceBar script={() => checklistScript(checklist.id)} />
               </View>

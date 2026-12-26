@@ -59,17 +59,14 @@ test('an item that could not be saved does not look checked', async () => {
   expect(screen.getByText(/could not be saved/)).toBeTruthy();
 });
 
-test('starting over asks first while the list is unfinished, then clears it', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+test('starting over clears an unfinished list at once', async () => {
   save('Pre-Flight');
   await open();
   await press(/^Pre-Flight/);
+  expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled();
   await fireEvent.press(item(1));
 
   await press('Start over');
-  expect(item(1)).toBeChecked();
-
-  await act(async () => alert.mock.calls[0][2]?.find(({ text }) => text === 'Start over')?.onPress?.());
   expect(item(1)).not.toBeChecked();
 });
 
