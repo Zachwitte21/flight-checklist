@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Alert, TextInput } from 'react-native';
 
@@ -80,6 +80,25 @@ test('a finished list says so', async () => {
   for (const n of [1, 2, 3, 4, 5]) await fireEvent.press(item(n));
 
   expect(screen.getByText('Complete')).toBeTruthy();
+});
+
+test('the progress ring waits for the first check, and a finished list shows only its mark', async () => {
+  save('Climb');
+  await open();
+  const row = () => within(screen.getByRole('button', { name: /^Climb/ }));
+  expect(row().queryByTestId('ring')).toBeNull();
+
+  await press(/^Climb/);
+  await fireEvent.press(item(1));
+  await press('Back to lists');
+  expect(row().getByTestId('ring')).toBeTruthy();
+  expect(row().getByText('1 of 5')).toBeTruthy();
+
+  await press(/^Climb/);
+  for (const n of [2, 3, 4, 5]) await fireEvent.press(item(n));
+  await press('Back to lists');
+  expect(screen.getByRole('button', { name: 'Climb, Complete' })).toBeTruthy();
+  expect(row().queryByText('Complete')).toBeNull();
 });
 
 test('a new list is saved and shown last', async () => {

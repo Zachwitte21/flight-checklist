@@ -17,9 +17,9 @@ export function ProgressRing({ progress, color, track, children }: Props) {
 
   return (
     <View style={styles.ring}>
-      <View style={[styles.circle, { borderColor: track }]} />
       {progress > 0 && (
         <>
+          <View testID="ring" style={[styles.circle, { borderColor: track }]} />
           <View style={[styles.half, styles.rightHalf]}>
             <Animated.View style={[styles.circle, styles.rightArc, arc, { transform: [{ rotate: right }] }]} />
           </View>

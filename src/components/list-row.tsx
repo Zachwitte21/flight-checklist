@@ -21,7 +21,7 @@ export function ListRow({ checklist, index, onPress }: Props) {
   const nameCap = useHeadingCap(name, 24, roomy ? 146 : 102);
   const checked = items.filter((item) => item.status === 'done').length;
   const complete = checked === items.length;
-  const detail = complete ? 'Complete' : checked > 0 ? `${checked} of ${items.length}` : null;
+  const count = checked > 0 && !complete ? `${checked} of ${items.length}` : null;
 
   return (
     <Animated.View
@@ -32,14 +32,14 @@ export function ListRow({ checklist, index, onPress }: Props) {
     >
       <PressScale
         accessibilityRole="button"
-        accessibilityLabel={[name, detail].filter(Boolean).join(', ')}
+        accessibilityLabel={[name, complete ? 'Complete' : count].filter(Boolean).join(', ')}
         onPress={onPress}
         style={[styles.row, { backgroundColor: surface, borderColor: line }]}
       >
         {roomy && <Icon name={icon} color={ink} size={30} />}
         <View style={styles.words}>
           <Text maxFontSizeMultiplier={nameCap} style={[styles.name, { color: ink }]}>{name}</Text>
-          {detail && <Text style={[styles.detail, { color: soft }]}>{detail}</Text>}
+          {count && <Text style={[styles.count, { color: soft }]}>{count}</Text>}
         </View>
         <ProgressRing progress={checked / items.length} color={done} track={line}>
           <View style={!complete && styles.play}>
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   },
   words: { flex: 1 },
   name: { fontSize: 24, fontWeight: '600', letterSpacing: -0.3 },
-  detail: { fontSize: 18 },
+  count: { fontSize: 18 },
   // A triangle's visual center sits left of its box center.
   play: { marginLeft: 3 },
 });
